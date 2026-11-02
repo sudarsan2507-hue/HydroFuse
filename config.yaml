@@ -276,3 +276,26 @@ hardware:
   history_seconds: 600
   # A port that is open but silent this long is reported as "silent".
   silent_after_s: 8
+
+# --- Live demo analysis -----------------------------------------------------
+# Short-horizon versions of the Phase 5 signals, tuned for a desk demo
+# (seconds, not hours). Every threshold is shown on the dashboard next to the
+# live value it is compared against.
+live:
+  # Moisture rise (percentage points vs. the step's baseline) that counts as "wet".
+  moisture_rise_pct: 8.0
+  # Humidity rise within rain_window_s that counts as a rain signature
+  # (same number as features.rain.humidity_jump_pct).
+  humidity_jump_pct: 8.0
+  pressure_drop_hpa: 2.0
+  rain_window_s: 90
+  # Once seen, a rain signature is remembered this long (rain comes first,
+  # ground wetting follows).
+  rain_latch_s: 240
+  # Vibration counts as a leak signature when this share of the (DC-free)
+  # spectrum sits inside synthetic.leak_band_hz ...
+  leak_band_ratio: 0.35
+  # ... and the band power is this many times the quiet baseline ...
+  leak_band_power_factor: 4.0
+  # ... in at least this many of the last 3 bursts (sustained, not a tap).
+  leak_band_min_bursts: 2
