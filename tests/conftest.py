@@ -6,6 +6,7 @@ tests never see each other's rows and never write into ``data/readings.db``.
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -17,6 +18,9 @@ from sqlalchemy.orm import Session
 # Make the project root importable when pytest is run from anywhere.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
+
+# Never open the real COM port from the test suite.
+os.environ["HYDROFUSE_HARDWARE"] = "0"
 
 from backend.config import Config, load_config  # noqa: E402
 from backend.db import configure_engine, init_db, reset_engine  # noqa: E402
