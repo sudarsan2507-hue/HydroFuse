@@ -253,3 +253,26 @@ leakdb:
   pressure_change_window_readings: 4
   model_path: "outputs/leakdb_classifier.joblib"
   metrics_path: "outputs/leakdb_metrics.json"
+
+# --- Live hardware (HydroFuse ESP32-S3 node over USB) -----------------------
+# The backend starts a background serial bridge on startup when enabled. It
+# reads the firmware's STATUS/DATA lines (firmware/seepsense_node), stores
+# every reading through the same ReadingIn validation as POST /ingest, and
+# feeds the live analysis behind /api/live and the dashboard's demo panel.
+# Set the environment variable HYDROFUSE_HARDWARE=0 to disable it (the test
+# suite does this).
+hardware:
+  enabled: true
+  # "auto" = first USB device with Espressif's vendor ID (0x303A); or "COM4".
+  serial_port: "auto"
+  baud: 115200
+  # The node has two soil probes; each is stored as its own node so the
+  # dashboard and map can show *which* probe is wet. Vibration and weather
+  # come from the shared HW-290/DHT11 and are stored on both.
+  probe_nodes:
+    soil_raw: "node_01"      # probe 1, GPIO5
+    soil_raw_2: "node_02"    # probe 2, GPIO6
+  # Seconds of history kept in memory for the live charts / analysis.
+  history_seconds: 600
+  # A port that is open but silent this long is reported as "silent".
+  silent_after_s: 8
