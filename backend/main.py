@@ -244,6 +244,38 @@ def dashboard_data(
     }
 
 
+@app.get("/api/live", tags=["hardware"])
+def live_hardware() -> dict:
+    """Live state of the USB-connected HydroFuse node: bridge status, latest
+    reading, rolling series for the charts and the live leak verdict."""
+    from hardware.bridge import get_bridge
+
+    bridge = get_bridge()
+    if bridge is None:
+        return {"bridge": {"mode": "disabled"}, "latest": None, "analysis": {"ready": False}, "series": {}}
+    return bridge.snapshot()
+
+
+@app.post("/api/demo/{case}", tags=["hardware"])
+def start_demo(case: str) -> dict:
+    """Start a demo step (``normal``, ``leak`` or ``rain``) - captures the
+    current moisture/vibration as that step's baseline - or ``stop`` it."""
+    from hardware.bridge import get_bridge
+    from hardware.live import DEMO_CASES
+
+    bridge = get_bridge()
+    if case == "stop":
+        if bridge is not None:
+            bridge.stop_demo()
+        return {"demo": None}
+    if case not in DEMO_CASES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown demo case {case!r}")
+    if bridge is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Hardware bridge is not running")
+    bridge.start_demo(case)
+    return {"demo": case}
+
+
 @app.post(
     "/ingest",
     response_model=IngestResponse,
