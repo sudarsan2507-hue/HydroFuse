@@ -12,3 +12,10 @@ outputs/
 
 # Local Claude Code skills - not part of the shipped project.
 .claude/skills/
+
+# Firmware build output (firmware/build_flash.py)
+firmware/build/
+firmware/backup/
+
+# Separate environment for the tabular-transformer benchmark (AutoGluon/XTab, TabPFN)
+.venv-tabular/
