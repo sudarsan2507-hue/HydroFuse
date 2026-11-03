@@ -310,6 +310,14 @@
         </section>
       </section>
 
+      <section class="section" id="transformers">
+        <h2 class="section-title reveal">Tabular transformers <span class="title-tag">XTab · TabPFN · FT-Transformer</span></h2>
+        <p class="section-sub reveal">The same rows, the same test split: pre-trained tabular transformers against the project's RandomForest and XGBoost. XTab is an FT-Transformer initialised from cross-table pre-training; the plain FT-Transformer is the same network trained from scratch, which shows what the pre-training adds.</p>
+        <div class="bench-grid" id="bench-grid">
+          <p class="empty-note reveal">Not run yet. Run <code>scripts/export_benchmark.py</code>, then <code>.venv-tabular\Scripts\python scripts/benchmark_tabular.py</code>.</p>
+        </div>
+      </section>
+
       <section class="section map-section" id="map">
         <h2 class="section-title reveal">Leak-probability map</h2>
         <p class="section-sub reveal">Heatmap of fused risk across the test area, with per-node markers and alert circles above threshold.</p>
@@ -320,7 +328,7 @@
       </section>
 
       <footer class="footer reveal">
-        <span>SEEPSENSE prototype</span>
+        <span>HydroFuse prototype · local</span>
         <span class="footer-links"><a href="/docs">API</a> <a href="/map">Map</a></span>
       </footer>
 
@@ -328,5 +336,6 @@
   </div>
 
   <script src="/static/app.js"></script>
+  <script src="/static/live.js"></script>
 </body>
 </html>
