@@ -297,6 +297,83 @@ function renderLeakdb(leakdb) {
   });
 }
 
+// ---------- render: tabular transformer benchmark ----------
+const BENCH_LABELS = {
+  random_forest: ["RandomForest", "tree ensemble · existing"],
+  xgboost: ["XGBoost", "boosted trees · existing"],
+  tabpfn: ["TabPFN v2", "pre-trained transformer · in-context"],
+  ft_transformer: ["FT-Transformer", "transformer · from scratch"],
+  xtab: ["XTab", "FT-Transformer · cross-table pre-trained"],
+  xgboost_full: ["XGBoost (all rows)", "boosted trees · tuned cut-off"],
+  random_forest_full: ["RandomForest (all rows)", "tree ensemble · tuned cut-off"],
+};
+const BENCH_DATASETS = [
+  ["synthetic", "Synthetic sensor features", "11 vibration / moisture / weather features"],
+  ["leakdb", "LeakDB real pressure data", "4 network-pressure features"],
+  ["leakdb_cv", "LeakDB rotation test: every leak tested", "unseen scenarios, many leak events"],
+  ["leakdb_cv_v2", "Rotation test with richer inputs", "all 32 sensors vs. their usual value"],
+  ["leakdb_cv_v2_full", "Richer inputs + all training rows + tuned cut-off", "trees on ~1.5M rows per round"],
+];
+
+function benchAccuracy(m) {
+  const cm = m.confusion_matrix;
+  if (!cm) return "—";
+  const total = cm[0][0] + cm[0][1] + cm[1][0] + cm[1][1];
+  return total ? `${(((cm[0][0] + cm[1][1]) / total) * 100).toFixed(1)}%` : "—";
+}
+
+function renderBenchmark(bench) {
+  const grid = document.getElementById("bench-grid");
+  if (!bench) return; // keep the "not run yet" note
+  grid.innerHTML = "";
+
+  BENCH_DATASETS.forEach(([key, title, subtitle]) => {
+    const ds = bench[key];
+    if (!ds || !ds.models) return;
+    const rows = Object.entries(ds.models);
+    const ok = rows.filter(([, m]) => m.status === "ok");
+    const bestF1 = Math.max(...ok.map(([, m]) => m.f1), 0);
+    const hasRain = ok.some(([, m]) => "rain_false_positive_rate" in m);
+    const hasEvents = ok.some(([, m]) => "events_total" in m);
+
+    const card = document.createElement("div");
+    card.className = "bench-card";
+    card.innerHTML = `
+      <div class="bench-head">
+        <div><div class="bench-title">${title}</div><div class="bench-sub">${subtitle} · ${ds.n_leak_events ? `${ds.n_scenarios} scenarios, ${ds.n_leak_events} leak events, ${ds.folds} folds` : `${ds.n_train} train / ${ds.n_test} test rows`}</div></div>
+      </div>
+      <div class="bench-table">
+        <div class="bench-row bench-row-head">
+          <span>model</span><span>accuracy</span><span>F1</span>${hasEvents ? "<span>leaks caught</span>" : "<span>ROC-AUC</span>"}${hasRain ? "<span>rain false alarms</span>" : ""}${hasEvents ? "<span>false alarms</span>" : ""}<span>fit</span>
+        </div>
+        ${rows.map(([name, m]) => {
+          const [label, kind] = BENCH_LABELS[name] || [name, ""];
+          if (m.status !== "ok") {
+            return `<div class="bench-row failed"><span class="bench-model"><b>${label}</b><small>${kind}</small></span>
+              <span class="bench-error" title="${(m.error || "").replace(/"/g, "&quot;")}">didn't run: ${(m.error || "error").split(":")[0]}</span></div>`;
+          }
+          const best = m.f1 === bestF1;
+          return `<div class="bench-row${best ? " best" : ""}">
+            <span class="bench-model"><b>${label}${best ? ' <i class="best-tag">best F1</i>' : ""}</b><small>${kind}</small></span>
+            <span class="bench-metric">${benchAccuracy(m)}</span>
+            <span class="bench-metric"><span class="bench-bar"><span class="bar-fill" data-width="${m.f1 * 100}"></span></span>${fmt(m.f1, 3)}</span>
+            ${hasEvents ? `<span class="bench-metric">${m.events_detected}/${m.events_total}</span>` : `<span class="bench-metric">${fmt(m.roc_auc, 3)}</span>`}
+            ${hasEvents ? `<span class="bench-metric">${(m.false_alarm_rate * 100).toFixed(1)}%</span>` : ""}
+            ${hasRain ? `<span class="bench-metric">${"rain_false_positive_rate" in m ? (m.rain_false_positive_rate * 100).toFixed(1) + "%" : "—"}</span>` : ""}
+            <span class="bench-metric dim">${m.fit_seconds}s</span>
+          </div>`;
+        }).join("")}
+      </div>
+      <p class="bench-note">${ds.note || ""}</p>
+    `;
+    grid.appendChild(card);
+  });
+
+  requestAnimationFrame(() => {
+    grid.querySelectorAll(".bar-fill").forEach((el) => (el.style.width = `${el.dataset.width}%`));
+  });
+}
+
 // ---------- risk ring ----------
 const RING_CIRCUMFERENCE = 327; // 2 * PI * r, r=52 (matches the SVG in index.html)
 
