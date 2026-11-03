@@ -191,7 +191,7 @@ function renderNodes(nodes) {
       <div class="node-card-head">
         <div>
           <div class="node-id">${node.node_id}</div>
-          <div class="node-desc">${node.description ?? ""}</div>
+          <div class="node-desc">${node.live ? "live · USB probe " + node.node_id.slice(-1) : (node.description ?? "")}</div>
         </div>
         <span class="risk-badge ${riskClass(node.leak_probability)}">${riskLabel(node.leak_probability)}</span>
       </div>
@@ -347,16 +347,21 @@ async function loadDashboard() {
     const probs = data.nodes.map((n) => n.leak_probability).filter((p) => p !== null && p !== undefined);
     const peakRisk = probs.length ? Math.max(...probs) : null;
     const riskEl = document.getElementById("stat-risk");
-    if (peakRisk !== null) {
-      animateNumber(riskEl, Math.round(peakRisk * 100), { suffix: "%" });
-    } else {
-      riskEl.textContent = "—";
+    // While the USB node is streaming, live.js owns the ring (live risk);
+    // otherwise show the last pipeline run's peak risk as before.
+    if (!window.hydrofuseLive) {
+      if (peakRisk !== null) {
+        animateNumber(riskEl, Math.round(peakRisk * 100), { suffix: "%" });
+      } else {
+        riskEl.textContent = "—";
+      }
+      updateRiskRing(peakRisk);
     }
-    updateRiskRing(peakRisk);
 
     renderNodes(data.nodes);
     renderModel(data.model);
     renderLeakdb(data.leakdb);
+    renderBenchmark(data.benchmark);
 
     lastUpdatedAt = Date.now();
     tickLastUpdated();
