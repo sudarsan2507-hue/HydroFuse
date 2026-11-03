@@ -27,7 +27,19 @@ def _read_timeseries_csv(path: Path) -> pd.Series:
     uses ``Timestamp,Label``. Both are read the same way, keyed off
     whichever second column is actually present.
     """
-    df = pd.read_csv(path, parse_dates=["Timestamp"])
+    df = pd.read_csv(path)
+    if "Timestamp" in df.columns:
+        df["Timestamp"] = pd.to_datetime(df["Timestamp"])
+    elif "Index" in df.columns:
+        # The per-scenario mirror used by scripts/fetch_more_leakdb.py numbers
+        # rows 1..17520 instead of timestamping them. Every LeakDB scenario is
+        # the same simulated year at 30-minute steps starting 2017-01-01
+        # (Scenario-N_info.csv: Duration 8760 hours, Time_Step 30 min), so row
+        # N is 2017-01-01 + (N - 1) * 30 min - identical to the original files.
+        df["Timestamp"] = pd.Timestamp("2017-01-01") + pd.to_timedelta((df["Index"] - 1) * 30, unit="min")
+        df = df.drop(columns="Index")
+    else:
+        raise ValueError(f"{path} has neither a Timestamp nor an Index column")
     value_column = [c for c in df.columns if c != "Timestamp"][0]
     return df.set_index("Timestamp")[value_column]
 
