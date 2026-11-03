@@ -17,6 +17,7 @@ Interactive documentation is then available at ``/docs``.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -51,7 +52,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         Control back to the server for the lifetime of the application.
     """
     init_db()
-    yield
+    bridge_started = False
+    if _hardware_enabled():
+        from hardware.bridge import start_bridge
+
+        start_bridge(get_config())
+        bridge_started = True
+    try:
+        yield
+    finally:
+        if bridge_started:
+            from hardware.bridge import stop_bridge
+
+            stop_bridge()
+
+
+def _hardware_enabled() -> bool:
+    """Whether to start the USB serial bridge (config flag; env var can veto)."""
+    if os.environ.get("HYDROFUSE_HARDWARE", "1") == "0":
+        return False
+    return bool(get_config().get("hardware.enabled", False))
 
 
 app = FastAPI(
@@ -175,6 +195,21 @@ def dashboard_data(
     pipeline_summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else None
     risk_by_node = {n["node_id"]: n for n in (pipeline_summary or {}).get("nodes", [])}
 
+    # While the USB node is streaming, its probes' live risk replaces the
+    # (synthetic) pipeline score for the nodes those probes are stored as.
+    from hardware.bridge import get_bridge
+
+    bridge = get_bridge()
+    live_nodes: set[str] = set()
+    if bridge is not None:
+        snap = bridge.snapshot()
+        analysis = snap.get("analysis") or {}
+        if snap["bridge"].get("mode") == "streaming" and analysis.get("ready"):
+            probe_nodes = list(dict(config.get("hardware.probe_nodes")).values())
+            for node_id, risk in zip(probe_nodes, analysis.get("probe_risk", [])):
+                risk_by_node[node_id] = {"leak_probability": risk}
+                live_nodes.add(node_id)
+
     nodes = []
     for node in config.get("nodes"):
         node_id = node["node_id"]
@@ -183,6 +218,7 @@ def dashboard_data(
                 **node,
                 "latest_reading": latest_by_node.get(node_id),
                 "leak_probability": risk_by_node.get(node_id, {}).get("leak_probability"),
+                "live": node_id in live_nodes,
             }
         )
 
@@ -194,7 +230,11 @@ def dashboard_data(
 
     map_path = config.resolve_path(config.get("mapping.output_path"))
 
+    bench_path = config.resolve_path(config.get("model.output_dir")) / "benchmark" / "results.json"
+    benchmark = json.loads(bench_path.read_text(encoding="utf-8")) if bench_path.exists() else None
+
     return {
+        "benchmark": benchmark,
         "reading_count": reading_count,
         "nodes": nodes,
         "model": model_metrics,
