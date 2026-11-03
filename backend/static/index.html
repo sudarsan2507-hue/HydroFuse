@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SEEPSENSE — Leak Detection Console</title>
+<title>HydroFuse — Leak Detection Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -18,7 +18,7 @@
     <aside class="sidebar reveal">
       <div class="brand">
         <span class="brand-mark">◆</span>
-        <span class="brand-name">SEEPSENSE</span>
+        <span class="brand-name">HYDROFUSE</span>
       </div>
 
       <div class="status-pill" id="status-pill">
@@ -29,9 +29,12 @@
 
       <nav class="sidenav">
         <a class="sidenav-link active" href="#overview">Overview</a>
+        <a class="sidenav-link" href="#live">Live node <span class="nav-live-dot" id="nav-live-dot"></span></a>
+        <a class="sidenav-link" href="#demo">3-step demo</a>
         <a class="sidenav-link" href="#nodes">Sensor nodes</a>
         <a class="sidenav-link" href="#model">Model</a>
         <a class="sidenav-link" href="#leakdb">Real-data check</a>
+        <a class="sidenav-link" href="#transformers">Transformers</a>
         <a class="sidenav-link" href="#map">Map</a>
       </nav>
 
@@ -40,7 +43,7 @@
         <a class="btn btn-ghost" href="/docs" target="_blank" rel="noopener">API reference</a>
       </div>
 
-      <p class="sidebar-foot">Synthetic data until hardware arrives.</p>
+      <p class="sidebar-foot" id="sidebar-foot">ESP32-S3 node over USB · everything runs locally</p>
     </aside>
 
     <main class="main">
@@ -85,7 +88,7 @@
           </svg>
           <div class="ring-label">
             <span class="ring-value" id="stat-risk">—</span>
-            <span class="ring-caption">peak risk</span>
+            <span class="ring-caption" id="ring-caption">peak risk</span>
           </div>
         </div>
       </section>
@@ -102,6 +105,181 @@
         <div class="stat-tile stat-tile-wide">
           <span class="stat-value" id="stat-model">—</span>
           <span class="stat-label">model in service</span>
+        </div>
+      </section>
+
+      <!-- ===================== LIVE HARDWARE ===================== -->
+      <section class="section" id="live">
+        <h2 class="section-title reveal">Live node <span class="title-tag" id="live-tag">ESP32-S3 · USB</span></h2>
+        <p class="section-sub reveal">Readings straight from the board on your desk: two soil probes, the HW-290 (MPU6050 vibration, magnetometer, BMP180 pressure) and the DHT11, scored every 2 seconds.</p>
+
+        <div class="conn-banner reveal" id="conn-banner" data-mode="starting">
+          <span class="conn-icon" aria-hidden="true"></span>
+          <div class="conn-text">
+            <strong id="conn-title">Connecting to the board…</strong>
+            <span id="conn-detail">Looking for an Espressif USB device.</span>
+          </div>
+          <span class="conn-meta" id="conn-meta"></span>
+        </div>
+
+        <div class="live-top">
+          <div class="verdict-card reveal" id="verdict-card" data-verdict="none">
+            <div class="verdict-glow" aria-hidden="true"></div>
+            <span class="verdict-eyebrow">live verdict</span>
+            <div class="verdict-word" id="verdict-word">Waiting</div>
+            <p class="verdict-headline" id="verdict-headline">No readings yet.</p>
+            <div class="verdict-prob">
+              <div class="prob-track"><div class="prob-fill" id="prob-fill"></div></div>
+              <span class="prob-value" id="prob-value">—</span>
+            </div>
+          </div>
+
+          <div class="site-card reveal" id="site-card">
+            <span class="verdict-eyebrow">where is it wet?</span>
+            <svg viewBox="0 0 320 170" class="site-svg" aria-label="Two soil probes along the pipe">
+              <defs>
+                <radialGradient id="probe-halo">
+                  <stop offset="0%" stop-color="currentColor" stop-opacity="0.55" />
+                  <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <rect x="0" y="62" width="320" height="108" class="site-soil" />
+              <line x1="0" y1="62" x2="320" y2="62" class="site-ground" />
+              <rect x="10" y="118" width="300" height="14" rx="7" class="site-pipe" />
+              <g class="vib-rings" id="vib-rings">
+                <circle cx="160" cy="125" r="10" /><circle cx="160" cy="125" r="10" /><circle cx="160" cy="125" r="10" />
+              </g>
+              <g class="probe" id="probe-1" transform="translate(95 0)">
+                <circle cx="0" cy="100" r="42" class="probe-halo" fill="url(#probe-halo)" />
+                <rect x="-5" y="34" width="10" height="72" rx="3" class="probe-body" />
+                <text x="0" y="24" class="probe-label">probe 1 · GPIO5</text>
+                <text x="0" y="158" class="probe-value" id="probe-1-value">—</text>
+              </g>
+              <g class="probe" id="probe-2" transform="translate(225 0)">
+                <circle cx="0" cy="100" r="42" class="probe-halo" fill="url(#probe-halo)" />
+                <rect x="-5" y="34" width="10" height="72" rx="3" class="probe-body" />
+                <text x="0" y="24" class="probe-label">probe 2 · GPIO6</text>
+                <text x="0" y="158" class="probe-value" id="probe-2-value">—</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="signal-grid" id="signal-grid">
+          <div class="signal-tile reveal" data-signal="wet">
+            <div class="signal-head"><span class="signal-dot"></span><span class="signal-name">Ground getting wetter</span></div>
+            <div class="signal-value"><span id="sig-wet-value">—</span><small>pts</small></div>
+            <div class="signal-meter"><div class="signal-fill" id="sig-wet-fill"></div><div class="signal-mark" id="sig-wet-mark"></div></div>
+            <p class="signal-detail" id="sig-wet-detail">soil moisture vs. baseline</p>
+          </div>
+          <div class="signal-tile reveal" data-signal="vibration">
+            <div class="signal-head"><span class="signal-dot"></span><span class="signal-name">Leak-band vibration</span></div>
+            <div class="signal-value"><span id="sig-vibration-value">—</span><small>% in band</small></div>
+            <div class="signal-meter"><div class="signal-fill" id="sig-vibration-fill"></div><div class="signal-mark" id="sig-vibration-mark"></div></div>
+            <p class="signal-detail" id="sig-vibration-detail">40–80 Hz share of the spectrum</p>
+          </div>
+          <div class="signal-tile reveal" data-signal="rain">
+            <div class="signal-head"><span class="signal-dot"></span><span class="signal-name">Rain signature</span></div>
+            <div class="signal-value"><span id="sig-rain-value">—</span><small>% RH jump</small></div>
+            <div class="signal-meter"><div class="signal-fill" id="sig-rain-fill"></div><div class="signal-mark" id="sig-rain-mark"></div></div>
+            <p class="signal-detail" id="sig-rain-detail">humidity jump / pressure drop</p>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="chart-card reveal">
+            <div class="chart-head"><span>Soil moisture</span><span class="legend"><i class="lg lg-pulse"></i>probe 1 <i class="lg lg-flux"></i>probe 2</span></div>
+            <svg class="chart" id="chart-moisture" viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="chart-card reveal">
+            <div class="chart-head"><span>Humidity · DHT11</span><span class="legend" id="legend-hum">% RH</span></div>
+            <svg class="chart" id="chart-humidity" viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="chart-card reveal">
+            <div class="chart-head"><span>Vibration spectrum · MPU6050</span><span class="legend"><i class="lg lg-band"></i>leak band 40–80 Hz</span></div>
+            <svg class="chart" id="chart-spectrum" viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="chart-card reveal">
+            <div class="chart-head"><span>Leak-band share over time</span><span class="legend" id="legend-band">% of power</span></div>
+            <svg class="chart" id="chart-band" viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="readout reveal">
+          <div class="readout-grid" id="readout-grid"></div>
+          <div class="chip-row" id="sensor-chips"></div>
+        </div>
+      </section>
+
+      <!-- ===================== 3-STEP DEMO ===================== -->
+      <section class="section" id="demo">
+        <h2 class="section-title reveal">3-step live demo <span class="title-tag">trigger it by hand</span></h2>
+        <p class="section-sub reveal">Press <em>Start</em> on a step, do what it says to the hardware, and watch the verdict. Each step captures a fresh baseline, so the probes only need wiping between steps, not drying out completely.</p>
+
+        <div class="demo-grid" id="demo-grid">
+          <article class="demo-card reveal" data-case="normal">
+            <div class="demo-num">01</div>
+            <h3>Normal: no leak</h3>
+            <p class="demo-why">Shows the node stays quiet when nothing is happening.</p>
+            <ol class="demo-steps">
+              <li>Keep both soil probes <b>dry</b> (in air or dry soil).</li>
+              <li>Don't touch the board or the HW-290.</li>
+              <li>Wait about 10 seconds.</li>
+            </ol>
+            <ul class="demo-expect">
+              <li data-sig="wet" data-want="off">no moisture rise</li>
+              <li data-sig="vibration" data-want="off">no leak-band vibration</li>
+              <li data-sig="rain" data-want="off">no rain signature</li>
+            </ul>
+            <div class="demo-foot">
+              <button class="btn btn-primary demo-start" data-case="normal" type="button">Start step 1</button>
+              <span class="demo-result">expect <b>NORMAL</b></span>
+            </div>
+          </article>
+
+          <article class="demo-card reveal" data-case="leak">
+            <div class="demo-num">02</div>
+            <h3>Pipe leak</h3>
+            <p class="demo-why">Water in the ground <em>and</em> the hiss of a pressurised leak, in dry weather.</p>
+            <ol class="demo-steps">
+              <li>Press <b>Start</b>, then dip <b>probe 2</b> into a glass of water or wet soil.</li>
+              <li>Press the board's <b>BOOT</b> button once. It adds a 60 Hz leak tone on top of the real MPU6050 signal, labelled <i>tone injected</i>.</li>
+              <li>Probe 2 lights up and the verdict turns <b>LEAK</b>. Press BOOT again to stop the tone.</li>
+            </ol>
+            <ul class="demo-expect">
+              <li data-sig="wet" data-want="on">moisture rising</li>
+              <li data-sig="vibration" data-want="on">leak-band vibration</li>
+              <li data-sig="rain" data-want="off">no rain signature</li>
+            </ul>
+            <div class="demo-foot">
+              <button class="btn btn-primary demo-start" data-case="leak" type="button">Start step 2</button>
+              <span class="demo-result">expect <b>LEAK</b></span>
+            </div>
+          </article>
+
+          <article class="demo-card reveal" data-case="rain">
+            <div class="demo-num">03</div>
+            <h3>Rain, not a leak</h3>
+            <p class="demo-why">The hard case: wet ground that a moisture-only sensor would wrongly call a leak.</p>
+            <ol class="demo-steps">
+              <li>Wipe the probes, check the BOOT tone is <b>off</b>, press <b>Start</b>.</li>
+              <li><b>Breathe slowly on the DHT11</b> for 3–4 seconds. Humidity jumps the way it does before a shower.</li>
+              <li>Then dip <b>probe 1</b> in water. Verdict: <b>RAIN</b>, because there's no leak-band vibration.</li>
+            </ol>
+            <ul class="demo-expect">
+              <li data-sig="wet" data-want="on">moisture rising</li>
+              <li data-sig="vibration" data-want="off">no leak-band vibration</li>
+              <li data-sig="rain" data-want="on">rain signature</li>
+            </ul>
+            <div class="demo-foot">
+              <button class="btn btn-primary demo-start" data-case="rain" type="button">Start step 3</button>
+              <span class="demo-result">expect <b>RAIN</b></span>
+            </div>
+          </article>
+        </div>
+        <div class="demo-bar reveal" id="demo-bar">
+          <span id="demo-bar-text">No step running.</span>
+          <button class="btn btn-ghost" id="demo-stop" type="button">Stop step</button>
         </div>
       </section>
 
