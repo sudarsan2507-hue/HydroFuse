@@ -19,7 +19,7 @@ import pandas as pd
 
 from backend.config import Config
 from satellite.gee_client import SatelliteUnavailable, fetch_satellite_dataframe
-from satellite.synthetic_fallback import SATELLITE_COLUMNS, generate_synthetic_satellite_frame
+from satellite.synthetic_fallback import generate_synthetic_satellite_frame
 
 
 def get_satellite_dataframe(config: Config, seed: int | None = None) -> pd.DataFrame:

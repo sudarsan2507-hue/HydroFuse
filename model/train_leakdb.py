@@ -12,7 +12,6 @@ mid-year) so nothing about a specific scenario's leak leaks into training.
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
