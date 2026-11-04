@@ -108,13 +108,32 @@ Fused risk across the test area (Phase 8). Red dots are grid cells above
 
 ![Leak-probability map](docs/screenshots/leak_map.jpg)
 
-### Live node and 3-step demo
-Readings straight from the ESP32-S3 on the desk, scored every 2 seconds. The verdict
-card says *why*: moisture rise, leak-band vibration share and rain signature are each
-shown next to their threshold. (Captured here with the bridge turned off, so the panel
-is waiting for a board.)
+### Live node: the three scenarios
+Readings from the ESP32-S3 are scored every few seconds. The verdict card says *why*:
+moisture rise, leak-band vibration share and rain signature are each shown next to
+the threshold they are compared against.
 
-![Live node panel](docs/screenshots/dashboard_live.png)
+These captures come from a **simulated board**: generated firmware `DATA` lines fed
+into the real serial bridge, so parsing, `ReadingIn` validation, storage and
+`LiveAnalyzer` scoring are the project's own code. They were taken in one run, in
+order, so each chart's history shows the steps before it.
+
+**1. Normal - no leak.** Probes dry, pipe quiet, weather steady -> `NORMAL` (4%).
+
+![Scenario 1: normal](docs/screenshots/scenario_normal.png)
+
+**2. Pipe leak.** Probe 2 wets (+42 pts) *and* a 60 Hz tone puts ~65% of vibration
+power in the 40-80 Hz leak band, with no rain -> `LEAK` (94%), probe 2 highlighted.
+
+![Scenario 2: leak](docs/screenshots/scenario_leak.png)
+
+**3. Rain, not a leak.** Humidity jumps +14.6% first, then probe 1 wets (+41 pts), but
+there is no leak-band vibration -> `RAIN` (12%). A moisture-only sensor would have
+raised a false alarm here.
+
+![Scenario 3: rain](docs/screenshots/scenario_rain.png)
+
+The dashboard's 3-step demo walks through the same three cases on the real board:
 
 ![3-step demo](docs/screenshots/dashboard_demo.png)
 

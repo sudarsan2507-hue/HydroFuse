@@ -189,10 +189,13 @@ body {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 90px;
+  /* Must stay inside the hero's 40px left padding, or the reeds run
+     through the heading and subtitle. */
+  width: 32px;
   height: 200px;
   opacity: 0.55;
 }
+.reeds-svg path { vector-effect: non-scaling-stroke; }
 
 /* ---------- rising mist bubbles (calmer than the sway we tried first) ---------- */
 .mist-bubble {
@@ -419,6 +422,7 @@ body {
   /* Full-bleed offset must match .main's padding at this width, or the
      hero background either falls short of the edge again or overflows it. */
   .hero { margin: 0 -20px; width: calc(100% + 40px); padding-left: 20px; padding-right: 20px; }
+  .reeds-svg { display: none; } /* a 20px gutter is too narrow for them */
   .bento { grid-template-columns: 1fr 1fr; }
   .stat-tile-wide { grid-column: span 2; }
   .map-frame { height: 300px; }
