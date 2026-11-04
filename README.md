@@ -46,7 +46,7 @@ All later commands assume `.venv\Scripts\python`; activating the venv
 
 Everything tunable lives in [config.yaml](config.yaml): the test-area bounding box, the study
 date range, node coordinates, soil-probe calibration, the leak frequency band, model
-hyper-parameters, and the alert threshold for the map. **No module hardcodes these values** —
+hyper-parameters, and the alert threshold for the map. **No module hardcodes these values** - 
 they are read through `backend.config.load_config()`:
 
 ```python
@@ -63,11 +63,11 @@ pipeline.
 
 Values you are most likely to change first:
 
-- `area.*` and `date_range.*` — where and when
-- `nodes` — the physical node IDs and coordinates (`node_id` must match the firmware)
-- `sensor.soil_raw_dry` / `sensor.soil_raw_wet` — probe calibration, measured in air and water
-- `synthetic.leak_band_hz` — the frequency band a pressurised leak shows up in
-- `mapping.alert_probability_threshold` — when a grid cell gets a red alert marker
+- `area.*` and `date_range.*` - where and when
+- `nodes` - the physical node IDs and coordinates (`node_id` must match the firmware)
+- `sensor.soil_raw_dry` / `sensor.soil_raw_wet` - probe calibration, measured in air and water
+- `synthetic.leak_band_hz` - the frequency band a pressurised leak shows up in
+- `mapping.alert_probability_threshold` - when a grid cell gets a red alert marker
 
 ---
 
@@ -145,7 +145,7 @@ Then query them back:
 curl "http://127.0.0.1:8000/readings?node_id=node_01&limit=5"
 ```
 
-This script produces *plausible* readings only — it is a smoke test for the API. The
+This script produces *plausible* readings only - it is a smoke test for the API. The
 physically realistic, **labelled** scenario generator is Phase 3, described next.
 
 ---
@@ -163,10 +163,10 @@ accepts, so the rest of the pipeline can be built and tested before any hardware
 
 This writes:
 
-- `data/synthetic/no_leak.parquet`, `leak.parquet`, `rain_not_leak.parquet` — one labelled
+- `data/synthetic/no_leak.parquet`, `leak.parquet`, `rain_not_leak.parquet` - one labelled
   DataFrame per scenario
-- `data/synthetic/all_scenarios.parquet` — all three concatenated, with a `scenario` column
-- `outputs/synthetic_soil_plot.png` — soil moisture over time for all three scenarios
+- `data/synthetic/all_scenarios.parquet` - all three concatenated, with a `scenario` column
+- `outputs/synthetic_soil_plot.png` - soil moisture over time for all three scenarios
 - a console summary: mean soil moisture, accelerometer vibration RMS, and the dominant
   vibration frequency per scenario, so the leak's signature is visible before Phase 5 builds
   features on top of it
@@ -176,31 +176,31 @@ This writes:
 | Scenario | `label` | `rain_flag` | Soil moisture | Vibration | Environment |
 |----------|:-:|:-:|---|---|---|
 | `no_leak` | 0 | False | Stable, daily sinusoidal drift | Background noise only | Normal daily cycle |
-| `leak` | 1 | False | Steady linear drift, wetter over time | Noise **+ continuous tone** at the centre of `synthetic.leak_band_hz` | Normal — this is what tells a leak apart from rain |
+| `leak` | 1 | False | Steady linear drift, wetter over time | Noise **+ continuous tone** at the centre of `synthetic.leak_band_hz` | Normal - this is what tells a leak apart from rain |
 | `rain_not_leak` | 0 | True | Sharp spike(s), exponential decay | Background noise only | Humidity jumps, pressure dips *before* the spike, slight temp dip |
 
 Every scenario also gets a slowly random-walking magnetometer, footstep-like transient
 vibration spikes (`synthetic.transient_spike_probability`), and simulated sensor dropouts
 (`synthetic.dropout_probability`, default 2%): one or more fields replaced with `None` to
 simulate a corrupted transmission. A dropout row is intentionally **not** valid against
-`backend.schemas.ReadingIn` — a corrupted payload should be rejected the same way a real one
-would be — so it carries a `dropout` column instead of being silently interpolated. Every
+`backend.schemas.ReadingIn` - a corrupted payload should be rejected the same way a real one
+would be - so it carries a `dropout` column instead of being silently interpolated. Every
 other row validates against the real ingest schema; `tests/test_synthetic.py` checks both
 halves of that contract.
 
-Every number above — durations, baselines, drift rates, noise levels, event amplitudes, the
-leak band — is read from `config.yaml`'s `synthetic` section; nothing is hardcoded in
+Every number above - durations, baselines, drift rates, noise levels, event amplitudes, the
+leak band - is read from `config.yaml`'s `synthetic` section; nothing is hardcoded in
 `synthetic/`.
 
 ### Module layout
 
-- `synthetic/scenarios.py` — pure physical models (no config, no I/O): daily cycles, soil
+- `synthetic/scenarios.py` - pure physical models (no config, no I/O): daily cycles, soil
   drift/spikes, environment, magnetometer walk, accelerometer bursts.
-- `synthetic/dropout.py` — simulated field-level transmission failures.
-- `synthetic/analysis.py` — FFT/RMS helpers used by both the sanity-check script and the tests.
-- `synthetic/generator.py` — reads `config.yaml` and wires the pure functions above into a
+- `synthetic/dropout.py` - simulated field-level transmission failures.
+- `synthetic/analysis.py` - FFT/RMS helpers used by both the sanity-check script and the tests.
+- `synthetic/generator.py` - reads `config.yaml` and wires the pure functions above into a
   labelled DataFrame per scenario.
-- `synthetic/io.py` — parquet save/load (accel/mag are JSON-encoded for storage, decoded back
+- `synthetic/io.py` - parquet save/load (accel/mag are JSON-encoded for storage, decoded back
   to Python lists on load) and `row_to_payload()`, which turns a DataFrame row back into the
   same dict shape `POST /ingest` expects.
 
