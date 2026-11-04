@@ -10,7 +10,7 @@ The core idea: wet ground alone is not a leak - rain makes ground wet too. A lea
 the node, corrects coarse satellite soil moisture with each node's local reading, and
 spreads the result across a map.
 
-![Three scenarios, seven signals, and the classifier's output](docs/screenshots/scenarios_signals.png)
+![Three scenarios, six signals, and the classifier's output](docs/screenshots/scenarios_signals.png)
 
 *Rain wets the ground faster than a leak does, so moisture alone can't tell them apart:
 rain crosses the sharp-rise line, the leak never does. Only the leak puts a steady tone
