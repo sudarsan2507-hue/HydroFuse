@@ -10,7 +10,7 @@ The core idea: wet ground alone is not a leak - rain makes ground wet too. A lea
 the node, corrects coarse satellite soil moisture with each node's local reading, and
 spreads the result across a map.
 
-![Dashboard overview](docs/screenshots/dashboard_overview.png)
+![Dashboard overview](docs/screenshots/dashboard_hero.png)
 
 ---
 
