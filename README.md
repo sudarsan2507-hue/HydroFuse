@@ -10,7 +10,11 @@ The core idea: wet ground alone is not a leak - rain makes ground wet too. A lea
 the node, corrects coarse satellite soil moisture with each node's local reading, and
 spreads the result across a map.
 
-![Dashboard overview](docs/screenshots/dashboard_hero.png)
+![The three scenarios across the three signals](docs/screenshots/scenarios_figure.png)
+
+*Rain wets the ground faster than a leak does, so moisture alone can't tell them apart.
+Only the leak shows steady power in the 40-80 Hz band, and only rain comes with a
+humidity jump.*
 
 ---
 
@@ -101,6 +105,10 @@ Optional real-data check:
 ---
 
 ## Screenshots
+
+### Dashboard
+
+![Dashboard overview](docs/screenshots/dashboard_hero.png)
 
 ### Leak-probability map
 Fused risk across the test area (Phase 8). Red dots are grid cells above
