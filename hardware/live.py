@@ -147,14 +147,8 @@ class LiveAnalyzer:
         quiet = [e["leak_band_power"] for e in self.history if not e["tone_injected"]]
         return float(np.percentile(quiet, 25)) if quiet else 1e-9
 
-    def analyse(self, now: float | None = None) -> dict:
-        now = time.time() if now is None else now
-        if not self.history:
-            return {"ready": False}
-        latest = self.history[-1]
-        t = self.t
-
-        # 1. moisture: rise vs. step baseline (or vs. the driest reading of the last 2 min)
+    def _moisture_signal(self, now: float, latest: dict):
+        """Rise vs. step baseline (or vs. the driest reading of the last 2 min)."""
         if self.demo.case and not math.isnan(self.demo.baseline_moisture[0]):
             base = self.demo.baseline_moisture
         else:
@@ -162,9 +156,11 @@ class LiveAnalyzer:
             base = [min(e["moisture_pct"][i] for e in window) for i in range(2)]
         rise = [latest["moisture_pct"][i] - base[i] for i in range(2)]
         wettest = int(np.argmax(rise))
-        wet = rise[wettest] >= t["moisture_rise_pct"]
+        return rise, wettest, rise[wettest] >= self.t["moisture_rise_pct"]
 
-        # 2. vibration: sustained in-band energy
+    def _vibration_signal(self):
+        """Sustained in-band energy over the last three bursts."""
+        t = self.t
         band_base = max(self._band_baseline(), 1e-9)
         last3 = list(self.history)[-3:]
         in_band_hits = sum(
@@ -172,37 +168,56 @@ class LiveAnalyzer:
             if e["leak_band_ratio"] >= t["leak_band_ratio"]
             and e["leak_band_power"] >= t["leak_band_power_factor"] * band_base
         )
-        vib = in_band_hits >= min(t["leak_band_min_bursts"], len(last3))
+        return in_band_hits >= min(t["leak_band_min_bursts"], len(last3)), in_band_hits, len(last3), band_base
 
-        # 3. rain: humidity jump / pressure drop within the rain window (latched)
+    def _rain_signal(self, now: float, latest: dict):
+        """Humidity jump / pressure drop within the rain window (latched)."""
+        t = self.t
         window = [e for e in self.history if now - e["t"] <= t["rain_window_s"]] or [latest]
         humidity_jump = latest["humidity_pct"] - min(e["humidity_pct"] for e in window)
         pressure_drop = max(e["pressure_hpa"] for e in window) - latest["pressure_hpa"]
         if humidity_jump >= t["humidity_jump_pct"] or pressure_drop >= t["pressure_drop_hpa"]:
             self.rain_seen_at = now
         rain = self.rain_seen_at is not None and now - self.rain_seen_at <= t["rain_latch_s"]
+        return rain, humidity_jump, pressure_drop
+
+    @staticmethod
+    def _probe_risk(verdict: str, probability: float, rise: list[float]) -> list[float]:
+        if verdict not in ("leak", "watch"):
+            return [round(min(probability, 0.15), 3) for _ in rise]
+        top = max(max(rise), 1e-6)
+        return [round(float(np.clip(probability * (0.35 + 0.65 * max(r, 0) / top), 0.02, 0.99)), 3) for r in rise]
+
+    def _demo_status(self, verdict: str, now: float) -> dict | None:
+        if not self.demo.case:
+            return None
+        expect = DEMO_CASES[self.demo.case]["expect"]
+        if verdict == expect and self.demo.matched_at is None and now - (self.demo.started_at or now) >= 4:
+            self.demo.matched_at = now
+        return {
+            "case": self.demo.case,
+            "title": DEMO_CASES[self.demo.case]["title"],
+            "expect": expect,
+            "elapsed_s": round(now - (self.demo.started_at or now), 1),
+            "matched": verdict == expect,
+            "matched_once": self.demo.matched_at is not None,
+            "baseline_moisture": [round(b, 1) for b in self.demo.baseline_moisture],
+        }
+
+    def analyse(self, now: float | None = None) -> dict:
+        now = time.time() if now is None else now
+        if not self.history:
+            return {"ready": False}
+        latest = self.history[-1]
+        t = self.t
+
+        rise, wettest, wet = self._moisture_signal(now, latest)
+        vib, in_band_hits, n_recent, band_base = self._vibration_signal()
+        rain, humidity_jump, pressure_drop = self._rain_signal(now, latest)
 
         verdict, probability, headline = self._verdict(wet, vib, rain)
-        probe_risk = [
-            round(float(np.clip(probability * (0.35 + 0.65 * max(r, 0) / max(max(rise), 1e-6)), 0.02, 0.99)), 3)
-            if verdict in ("leak", "watch") else round(min(probability, 0.15), 3)
-            for r in rise
-        ]
-
-        demo = None
-        if self.demo.case:
-            expect = DEMO_CASES[self.demo.case]["expect"]
-            if verdict == expect and self.demo.matched_at is None and now - (self.demo.started_at or now) >= 4:
-                self.demo.matched_at = now
-            demo = {
-                "case": self.demo.case,
-                "title": DEMO_CASES[self.demo.case]["title"],
-                "expect": expect,
-                "elapsed_s": round(now - (self.demo.started_at or now), 1),
-                "matched": verdict == expect,
-                "matched_once": self.demo.matched_at is not None,
-                "baseline_moisture": [round(b, 1) for b in self.demo.baseline_moisture],
-            }
+        probe_risk = self._probe_risk(verdict, probability, rise)
+        demo = self._demo_status(verdict, now)
 
         return {
             "ready": True,
@@ -226,7 +241,7 @@ class LiveAnalyzer:
                     "threshold": round(t["leak_band_ratio"] * 100, 1),
                     "unit": "% in band",
                     "detail": (
-                        f"{in_band_hits}/{len(last3)} recent bursts in {self.leak_band[0]:.0f}-{self.leak_band[1]:.0f} Hz, "
+                        f"{in_band_hits}/{n_recent} recent bursts in {self.leak_band[0]:.0f}-{self.leak_band[1]:.0f} Hz, "
                         f"peak {latest['dominant_freq_hz']:.0f} Hz"
                     ),
                     "band_power_x_baseline": round(latest["leak_band_power"] / band_base, 1),
