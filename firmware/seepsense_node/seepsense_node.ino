@@ -4,7 +4,7 @@
 //   HW-290 (MPU6050 + HMC5883L/QMC5883L + BMP180)  SDA=GPIO8  SCL=GPIO9
 //   BME280 (temp + humidity + pressure), same bus  SDA=GPIO8  SCL=GPIO9
 //     -> address 0x76 (SDO to GND) when the HW-290 is fitted: its BMP180 owns 0x77
-//   DHT11 data (optional fallback humidity)        GPIO4
+//   DHT11 data (optional fallback humidity)        GPIO41
 //   Capacitive soil probe 1 (AO)                   GPIO5
 //   Capacitive soil probe 2 (AO)                   GPIO6
 //   Everything on 3.3 V.
@@ -36,7 +36,7 @@
 // ---------------------------------------------------------------- pins / settings
 static const int SDA_PIN = 8;
 static const int SCL_PIN = 9;
-static const int DHT_PIN = 4;
+static const int DHT_PIN = 41;
 static const int SOIL1_PIN = 5;
 static const int SOIL2_PIN = 6;
 static const int BOOT_PIN = 0;
@@ -69,6 +69,7 @@ static float simMag[3] = {22.0f, -8.0f, 38.0f};
 static float accel[BURST_SAMPLES][3];
 static uint8_t i2cFound[16];
 static int i2cFoundCount = 0;
+static bool i2cBusOk = true;    // false: SDA/SCL held low, I2C sensors skipped
 
 // ---------------------------------------------------------------- helpers
 static float gaussian(float sigma) {
@@ -96,6 +97,36 @@ static bool i2cRead(uint8_t addr, uint8_t reg, uint8_t *buf, size_t len) {
   if (Wire.requestFrom((int)addr, (int)len) != (int)len) return false;
   for (size_t i = 0; i < len; i++) buf[i] = Wire.read();
   return true;
+}
+
+// An unpowered sensor board, or SDA/SCL wired to GND, holds the bus lines low.
+// The I2C driver then blocks for a very long time on every transaction, which
+// used to freeze the whole node (soil probes and DHT11 included). Check the
+// idle levels first; if SDA is low, clock SCL up to 9 times (standard bus
+// recovery for a slave stuck mid-byte). Still low -> skip every I2C sensor.
+static bool i2cLinesHigh() {
+  pinMode(SDA_PIN, INPUT_PULLUP);
+  pinMode(SCL_PIN, INPUT_PULLUP);
+  delayMicroseconds(100);
+  int lowCount = 0;
+  for (int i = 0; i < 50; i++) {
+    if (!digitalRead(SDA_PIN) || !digitalRead(SCL_PIN)) lowCount++;
+    delayMicroseconds(20);
+  }
+  return lowCount < 5;
+}
+
+static bool i2cBusRecover() {
+  if (i2cLinesHigh()) return true;
+  if (digitalRead(SCL_PIN)) {             // only SDA stuck: clock it free
+    pinMode(SCL_PIN, OUTPUT_OPEN_DRAIN);
+    for (int i = 0; i < 9 && !digitalRead(SDA_PIN); i++) {
+      digitalWrite(SCL_PIN, LOW);  delayMicroseconds(10);
+      digitalWrite(SCL_PIN, HIGH); delayMicroseconds(10);
+    }
+    pinMode(SCL_PIN, INPUT_PULLUP);
+  }
+  return i2cLinesHigh();
 }
 
 static void i2cScan() {
@@ -366,7 +397,7 @@ static int readSoil(int pin) {
 }
 
 static void printStatus() {
-  Serial.print("STATUS {\"fw\":\"hydrofuse-node 1.2\",\"chip\":\"ESP32-S3\",\"seq\":");
+  Serial.print("STATUS {\"fw\":\"hydrofuse-node 1.3\",\"chip\":\"ESP32-S3\",\"seq\":");
   Serial.print(sequence);
   Serial.print(",\"uptime_ms\":");
   Serial.print(millis());
@@ -380,7 +411,9 @@ static void printStatus() {
     Serial.print(i2cFound[i], HEX);
     Serial.print('"');
   }
-  Serial.print("],\"sensors\":{\"soil1\":\"capacitive-gpio5\",\"soil2\":\"capacitive-gpio6\",\"accel\":\"");
+  Serial.print("],\"i2c_bus\":\"");
+  Serial.print(i2cBusOk ? "ok" : "stuck_low");
+  Serial.print("\",\"sensors\":{\"soil1\":\"capacitive-gpio5\",\"soil2\":\"capacitive-gpio6\",\"accel\":\"");
   Serial.print(hasMpu ? "mpu6050" : "simulated");
   Serial.print("\",\"mag\":\"");
   Serial.print(hasHmc ? "hmc5883l" : (hasQmc ? "qmc5883l" : "simulated"));
@@ -484,16 +517,22 @@ void setup() {
   analogSetAttenuation(ADC_11db);  // full 0-3.3 V range for the soil probes
   delay(1500);
 
-  Wire.begin(SDA_PIN, SCL_PIN, 400000);
-  hasMpu = mpuInit(0x68) || mpuInit(0x69);   // also enables aux bypass
-  i2cScan();                                 // scan after bypass so the mag shows up
-  hasHmc = hmcInit();
-  hasQmc = !hasHmc && qmcInit();
-  hasBmp = bmpInit();
-  hasBme = bmeInit();         // 0x76, then 0x77 (only free if no BMP180 there)
-  bmeOk = hasBme;
+  i2cBusOk = i2cBusRecover();
+  if (i2cBusOk) {
+    Wire.begin(SDA_PIN, SCL_PIN, 400000);
+    Wire.setTimeOut(20);                       // ms; a sensor dropping out must not stall a reading
+    hasMpu = mpuInit(0x68) || mpuInit(0x69);   // also enables aux bypass
+    i2cScan();                                 // scan after bypass so the mag shows up
+    hasHmc = hmcInit();
+    hasQmc = !hasHmc && qmcInit();
+    hasBmp = bmpInit();
+    hasBme = bmeInit();         // 0x76, then 0x77 (only free if no BMP180 there)
+    bmeOk = hasBme;
+  } else {
+    Serial.println("WARN i2c bus stuck low (SDA/SCL): check sensor VCC/GND wiring; I2C sensors skipped");
+  }
 
-  Serial.println("BOOT hydrofuse-node 1.2 ready");
+  Serial.println("BOOT hydrofuse-node 1.3 ready");
   printStatus();
 }
 

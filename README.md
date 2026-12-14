@@ -219,7 +219,7 @@ steps: [firmware/WIRING.md](firmware/WIRING.md).
 |---|---|---|
 | HW-290 SDA / SCL | GPIO8 / GPIO9 | shared |
 | BME280 SDA / SCL (I2C address **0x76**) | GPIO8 / GPIO9 | shared |
-| DHT11 *(optional fallback)* | GPIO4 | shared |
+| DHT11 *(optional fallback)* | GPIO41 | shared |
 | Soil probe 1 | GPIO5 | `node_01` |
 | Soil probe 2 | GPIO6 | `node_02` |
 

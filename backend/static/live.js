@@ -219,7 +219,11 @@
       const sim = String(v).includes("simulated") || String(v).includes("internal");
       return `<span class="chip ${sim ? "sim" : "real"}" title="${sim ? "not detected: simulated or fallback" : "real sensor"}">${k}: ${v}</span>`;
     });
-    if (fw?.i2c) chips.push(`<span class="chip">I2C: ${fw.i2c.join(" ") || "none"}</span>`);
+    if (fw?.i2c_bus === "stuck_low") {
+      chips.push(`<span class="chip sim" title="SDA/SCL read LOW at boot: usually a sensor board without VCC, or SDA/SCL wired to GND">I2C bus stuck low: check HW-290 / BME280 power wiring</span>`);
+    } else if (fw?.i2c) {
+      chips.push(`<span class="chip">I2C: ${fw.i2c.join(" ") || "none"}</span>`);
+    }
     if (latest.tone_injected) chips.push(`<span class="chip tone">60 Hz tone injected (BOOT)</span>`);
     if (!latest.bme_ok && !latest.dht_ok) chips.push(`<span class="chip sim">No humidity sensor answering (BME280 / DHT11)</span>`);
     const humLabel = document.getElementById("hum-sensor");

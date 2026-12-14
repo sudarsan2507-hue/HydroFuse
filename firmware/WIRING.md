@@ -6,7 +6,7 @@
 |---|---|---|
 | HW-290 (MPU6050 0x68, QMC5883L 0x0D, BMP180 0x77) | SDA / SCL | GPIO8 / GPIO9 |
 | BME280 (temp + humidity + pressure, chip id 0x60) | SDA / SCL | GPIO8 / GPIO9 (same bus) |
-| DHT11 *(optional fallback for humidity)* | DAT | GPIO4 |
+| DHT11 *(optional fallback for humidity)* | DAT | GPIO41 |
 | Capacitive soil probe 1 | AO | GPIO5 → stored as `node_01` |
 | Capacitive soil probe 2 | AO | GPIO6 → stored as `node_02` |
 
@@ -59,3 +59,17 @@ server does not reset the board.
    Press BOOT again to stop the tone.
 3. **Rain, not a leak**: wipe probes, tone off, Start, breathe on the BME280
    (or the DHT11 if no BME280 is fitted) for 3–4 s, then dip probe 1 → `RAIN`.
+
+## Troubleshooting
+
+- **Dashboard shows "I2C bus stuck low"** (STATUS `"i2c_bus":"stuck_low"`): SDA
+  (GPIO8) and/or SCL (GPIO9) read LOW at boot. Almost always a sensor board on
+  the bus (HW-290, BME280) without power: check its **3.3 V and GND** wires,
+  then make sure SDA/SCL are not touching GND. Firmware 1.3+ skips the I2C
+  sensors in this state (their values are flagged `simulated`) so the soil
+  probes and DHT11 keep reporting; earlier firmware froze before the first
+  reading.
+- **A soil probe reads ~0-100 raw while dry**: its AO wire is loose or shorted
+  to GND (an unconnected ADC pin reads near zero, which the calibration treats
+  as fully wet).
+- **`dht_ok` stays false**: check the DHT11's VCC, GND and DATA (GPIO41).
