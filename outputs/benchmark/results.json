@@ -1,0 +1,756 @@
+{
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "autogluon.tabular": "1.1.1",
+    "tabpfn": "2.0.9",
+    "torch": "2.3.1+cpu",
+    "sklearn": "1.4.0",
+    "xgboost": "2.1.4"
+  },
+  "synthetic": {
+    "n_train": 302,
+    "n_test": 130,
+    "features": [
+      "moisture_pct",
+      "moisture_deriv_pct_per_hr",
+      "moisture_rolling_slope_pct_per_hr",
+      "time_since_sharp_rise_hr",
+      "humidity_change_pct",
+      "pressure_change_hpa",
+      "rain_likelihood_flag",
+      "dominant_freq_hz",
+      "leak_band_power",
+      "spectral_entropy",
+      "vibration_rms"
+    ],
+    "note": "Phase 6 features, time-based split (same rows as model/train.py)",
+    "models": {
+      "ft_transformer": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "confusion_matrix": [
+          [
+            86,
+            0
+          ],
+          [
+            0,
+            44
+          ]
+        ],
+        "rain_false_positive_rate": 0.0,
+        "fit_seconds": 18.9,
+        "predict_seconds": 0.5,
+        "status": "ok"
+      },
+      "xtab": {
+        "precision": 0.92,
+        "recall": 0.5227272727272727,
+        "f1": 0.6666666666666666,
+        "roc_auc": 0.9474101479915433,
+        "confusion_matrix": [
+          [
+            84,
+            2
+          ],
+          [
+            21,
+            23
+          ]
+        ],
+        "rain_false_positive_rate": 0.046511627906976744,
+        "fit_seconds": 12.6,
+        "predict_seconds": 0.3,
+        "status": "ok"
+      },
+      "random_forest": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "confusion_matrix": [
+          [
+            86,
+            0
+          ],
+          [
+            0,
+            44
+          ]
+        ],
+        "rain_false_positive_rate": 0.0,
+        "fit_seconds": 1.3,
+        "predict_seconds": 0.2,
+        "status": "ok"
+      },
+      "xgboost": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "confusion_matrix": [
+          [
+            86,
+            0
+          ],
+          [
+            0,
+            44
+          ]
+        ],
+        "rain_false_positive_rate": 0.0,
+        "fit_seconds": 0.2,
+        "predict_seconds": 0.0,
+        "status": "ok"
+      },
+      "tabpfn": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "confusion_matrix": [
+          [
+            86,
+            0
+          ],
+          [
+            0,
+            44
+          ]
+        ],
+        "rain_false_positive_rate": 0.0,
+        "fit_seconds": 0.3,
+        "predict_seconds": 7.3,
+        "status": "ok",
+        "tabpfn_estimators": 1
+      }
+    }
+  },
+  "generated_at": "2026-11-03T22:24:32",
+  "leakdb": {
+    "n_train": 5000,
+    "n_test": 4000,
+    "features": [
+      "mean_pressure",
+      "min_pressure",
+      "std_pressure",
+      "pressure_change"
+    ],
+    "note": "real LeakDB pressure data, scenario split; every model trained on the same stratified 5000-row sample of the 140128 training rows; all scored on the same stratified 4000-row sample of the 35032 test rows",
+    "models": {
+      "random_forest": {
+        "precision": 0.7301587301587301,
+        "recall": 0.9931818181818182,
+        "f1": 0.8415984593163216,
+        "roc_auc": 0.9989357517482517,
+        "confusion_matrix": [
+          [
+            2797,
+            323
+          ],
+          [
+            6,
+            874
+          ]
+        ],
+        "fit_seconds": 2.7,
+        "predict_seconds": 0.3,
+        "status": "ok"
+      },
+      "xgboost": {
+        "precision": 0.8687068114511353,
+        "recall": 1.0,
+        "f1": 0.9297411516111992,
+        "roc_auc": 0.9999905303030303,
+        "confusion_matrix": [
+          [
+            2987,
+            133
+          ],
+          [
+            0,
+            880
+          ]
+        ],
+        "fit_seconds": 0.9,
+        "predict_seconds": 0.0,
+        "status": "ok"
+      },
+      "tabpfn": {
+        "precision": 0.7463952502120441,
+        "recall": 1.0,
+        "f1": 0.8547838756677999,
+        "roc_auc": 1.0,
+        "confusion_matrix": [
+          [
+            2821,
+            299
+          ],
+          [
+            0,
+            880
+          ]
+        ],
+        "fit_seconds": 0.4,
+        "predict_seconds": 564.6,
+        "status": "ok",
+        "tabpfn_estimators": 1
+      },
+      "ft_transformer": {
+        "precision": 1.0,
+        "recall": 0.9875,
+        "f1": 0.9937106918238994,
+        "roc_auc": 0.9999963578088579,
+        "confusion_matrix": [
+          [
+            3120,
+            0
+          ],
+          [
+            11,
+            869
+          ]
+        ],
+        "fit_seconds": 26.2,
+        "predict_seconds": 1.9,
+        "status": "ok"
+      },
+      "xtab": {
+        "precision": 1.0,
+        "recall": 0.9920454545454546,
+        "f1": 0.9960068454078722,
+        "roc_auc": 0.9999774184149185,
+        "confusion_matrix": [
+          [
+            3120,
+            0
+          ],
+          [
+            7,
+            873
+          ]
+        ],
+        "fit_seconds": 29.9,
+        "predict_seconds": 1.2,
+        "status": "ok"
+      }
+    }
+  },
+  "leakdb_cv": {
+    "n_train": 5000,
+    "n_test": 21367,
+    "features": [
+      "mean_pressure",
+      "min_pressure",
+      "std_pressure",
+      "pressure_change"
+    ],
+    "n_scenarios": 110,
+    "n_leak_events": 106,
+    "folds": 5,
+    "note": "110 real LeakDB Hanoi scenarios rotated through 5 folds, so each of the 106 leak events is tested once by a model that never saw its scenario; every model trains on the same 5000-row sample per fold and is scored on up to 100 readings per leak event and per no-leak period",
+    "models": {
+      "random_forest": {
+        "precision": 0.7779499096307771,
+        "recall": 0.29063374168033185,
+        "f1": 0.42317415730337077,
+        "roc_auc": 0.6311435411313873,
+        "confusion_matrix": [
+          [
+            10140,
+            860
+          ],
+          [
+            7354,
+            3013
+          ]
+        ],
+        "accuracy": 0.615575420040249,
+        "events_detected": 20,
+        "events_total": 106,
+        "event_detection_rate": 0.18867924528301888,
+        "false_alarm_rate": 0.07818181818181819,
+        "fit_seconds": 7.7,
+        "predict_seconds": 0.5,
+        "status": "ok"
+      },
+      "xgboost": {
+        "precision": 0.8676470588235294,
+        "recall": 0.24471881933056816,
+        "f1": 0.38176209465051536,
+        "roc_auc": 0.6292786069433605,
+        "confusion_matrix": [
+          [
+            10613,
+            387
+          ],
+          [
+            7830,
+            2537
+          ]
+        ],
+        "accuracy": 0.6154350166144054,
+        "events_detected": 18,
+        "events_total": 106,
+        "event_detection_rate": 0.16981132075471697,
+        "false_alarm_rate": 0.03518181818181818,
+        "fit_seconds": 1.4,
+        "predict_seconds": 0.1,
+        "status": "ok"
+      },
+      "tabpfn": {
+        "precision": 0.9526652452025587,
+        "recall": 0.21549146329700009,
+        "f1": 0.3514789175582127,
+        "roc_auc": 0.655138814595263,
+        "confusion_matrix": [
+          [
+            10889,
+            111
+          ],
+          [
+            8133,
+            2234
+          ]
+        ],
+        "accuracy": 0.6141713857818131,
+        "events_detected": 18,
+        "events_total": 106,
+        "event_detection_rate": 0.16981132075471697,
+        "false_alarm_rate": 0.010090909090909091,
+        "fit_seconds": 1.0,
+        "predict_seconds": 1963.9,
+        "status": "ok",
+        "tabpfn_estimators": 1
+      },
+      "ft_transformer": {
+        "precision": 0.9922434367541766,
+        "recall": 0.16041284846146425,
+        "f1": 0.2761770323009217,
+        "roc_auc": 0.6321260950393293,
+        "confusion_matrix": [
+          [
+            10987,
+            13
+          ],
+          [
+            8704,
+            1663
+          ]
+        ],
+        "accuracy": 0.5920344456404736,
+        "events_detected": 15,
+        "events_total": 106,
+        "event_detection_rate": 0.14150943396226415,
+        "false_alarm_rate": 0.0011818181818181819,
+        "fit_seconds": 180.7,
+        "predict_seconds": 6.3,
+        "status": "ok"
+      },
+      "xtab": {
+        "precision": 0.995212447636146,
+        "recall": 0.16041284846146425,
+        "f1": 0.276291742814421,
+        "roc_auc": 0.6304760867086998,
+        "confusion_matrix": [
+          [
+            10992,
+            8
+          ],
+          [
+            8704,
+            1663
+          ]
+        ],
+        "accuracy": 0.592268451350213,
+        "events_detected": 16,
+        "events_total": 106,
+        "event_detection_rate": 0.1509433962264151,
+        "false_alarm_rate": 0.0007272727272727272,
+        "fit_seconds": 149.3,
+        "predict_seconds": 6.1,
+        "status": "ok"
+      }
+    }
+  },
+  "leakdb_cv_v2": {
+    "n_train": 5000,
+    "n_test": 21367,
+    "features": [
+      "mean_pressure",
+      "min_pressure",
+      "std_pressure",
+      "pressure_change",
+      "resid_1",
+      "resid_10",
+      "resid_11",
+      "resid_12",
+      "resid_13",
+      "resid_14",
+      "resid_15",
+      "resid_16",
+      "resid_17",
+      "resid_18",
+      "resid_19",
+      "resid_2",
+      "resid_20",
+      "resid_21",
+      "resid_22",
+      "resid_23",
+      "resid_24",
+      "resid_25",
+      "resid_26",
+      "resid_27",
+      "resid_28",
+      "resid_29",
+      "resid_3",
+      "resid_30",
+      "resid_31",
+      "resid_32",
+      "resid_4",
+      "resid_5",
+      "resid_6",
+      "resid_7",
+      "resid_8",
+      "resid_9",
+      "resid6h_1",
+      "resid6h_10",
+      "resid6h_11",
+      "resid6h_12",
+      "resid6h_13",
+      "resid6h_14",
+      "resid6h_15",
+      "resid6h_16",
+      "resid6h_17",
+      "resid6h_18",
+      "resid6h_19",
+      "resid6h_2",
+      "resid6h_20",
+      "resid6h_21",
+      "resid6h_22",
+      "resid6h_23",
+      "resid6h_24",
+      "resid6h_25",
+      "resid6h_26",
+      "resid6h_27",
+      "resid6h_28",
+      "resid6h_29",
+      "resid6h_3",
+      "resid6h_30",
+      "resid6h_31",
+      "resid6h_32",
+      "resid6h_4",
+      "resid6h_5",
+      "resid6h_6",
+      "resid6h_7",
+      "resid6h_8",
+      "resid6h_9",
+      "resid24h_1",
+      "resid24h_10",
+      "resid24h_11",
+      "resid24h_12",
+      "resid24h_13",
+      "resid24h_14",
+      "resid24h_15",
+      "resid24h_16",
+      "resid24h_17",
+      "resid24h_18",
+      "resid24h_19",
+      "resid24h_2",
+      "resid24h_20",
+      "resid24h_21",
+      "resid24h_22",
+      "resid24h_23",
+      "resid24h_24",
+      "resid24h_25",
+      "resid24h_26",
+      "resid24h_27",
+      "resid24h_28",
+      "resid24h_29",
+      "resid24h_3",
+      "resid24h_30",
+      "resid24h_31",
+      "resid24h_32",
+      "resid24h_4",
+      "resid24h_5",
+      "resid24h_6",
+      "resid24h_7",
+      "resid24h_8",
+      "resid24h_9",
+      "resid_mean",
+      "resid_min",
+      "resid24h_mean",
+      "resid24h_min"
+    ],
+    "n_scenarios": 110,
+    "n_leak_events": 106,
+    "folds": 5,
+    "note": "104 inputs: every sensor's pressure vs. its usual value at that time of day (32 sensors; now, 6 h and 24 h averages) plus the original 4. 110 real LeakDB Hanoi scenarios rotated through 5 folds, so each of the 106 leak events is tested once by a model that never saw its scenario; every model trains on the same 5000-row sample per fold and is scored on up to 100 readings per leak event and per no-leak period",
+    "models": {
+      "random_forest": {
+        "precision": 0.9541186513017499,
+        "recall": 0.43127230635670877,
+        "f1": 0.594034411745167,
+        "roc_auc": 0.7940928251357016,
+        "confusion_matrix": [
+          [
+            10785,
+            215
+          ],
+          [
+            5896,
+            4471
+          ]
+        ],
+        "accuracy": 0.713998221556606,
+        "events_detected": 41,
+        "events_total": 106,
+        "event_detection_rate": 0.3867924528301887,
+        "false_alarm_rate": 0.019545454545454546,
+        "fit_seconds": 58.4,
+        "predict_seconds": 1.0,
+        "status": "ok"
+      },
+      "xgboost": {
+        "precision": 0.9514370664023786,
+        "recall": 0.4630076203337513,
+        "f1": 0.6228912535686478,
+        "roc_auc": 0.7857759586800774,
+        "confusion_matrix": [
+          [
+            10755,
+            245
+          ],
+          [
+            5567,
+            4800
+          ]
+        ],
+        "accuracy": 0.7279917629990171,
+        "events_detected": 45,
+        "events_total": 106,
+        "event_detection_rate": 0.42452830188679247,
+        "false_alarm_rate": 0.022272727272727274,
+        "fit_seconds": 2737.5,
+        "predict_seconds": 0.5,
+        "status": "ok"
+      },
+      "tabpfn": {
+        "status": "error",
+        "error": "RuntimeError: [enforce fail at alloc_cpu.cpp:114] data. DefaultCPUAllocator: not enough memory: you tried to allocate 4200000000 bytes."
+      },
+      "ft_transformer": {
+        "precision": 0.9593690248565966,
+        "recall": 0.19359506125204978,
+        "f1": 0.32217673970623645,
+        "roc_auc": 0.7000871646921614,
+        "confusion_matrix": [
+          [
+            10915,
+            85
+          ],
+          [
+            8360,
+            2007
+          ]
+        ],
+        "accuracy": 0.6047643562502925,
+        "events_detected": 17,
+        "events_total": 106,
+        "event_detection_rate": 0.16037735849056603,
+        "false_alarm_rate": 0.007727272727272728,
+        "fit_seconds": 1814.4,
+        "predict_seconds": 321.5,
+        "status": "ok"
+      },
+      "xtab": {
+        "precision": 0.9637491835401698,
+        "recall": 0.2846532265843542,
+        "f1": 0.4394966118102614,
+        "roc_auc": 0.7073400212211826,
+        "confusion_matrix": [
+          [
+            10889,
+            111
+          ],
+          [
+            7416,
+            2951
+          ]
+        ],
+        "accuracy": 0.6477278045584313,
+        "events_detected": 26,
+        "events_total": 106,
+        "event_detection_rate": 0.24528301886792453,
+        "false_alarm_rate": 0.010090909090909091,
+        "fit_seconds": 1738.9,
+        "predict_seconds": 223.6,
+        "status": "ok"
+      }
+    }
+  },
+  "leakdb_cv_v2_full": {
+    "n_scenarios": 110,
+    "n_leak_events": 106,
+    "folds": 5,
+    "features": [
+      "mean_pressure",
+      "min_pressure",
+      "std_pressure",
+      "pressure_change",
+      "resid_1",
+      "resid_10",
+      "resid_11",
+      "resid_12",
+      "resid_13",
+      "resid_14",
+      "resid_15",
+      "resid_16",
+      "resid_17",
+      "resid_18",
+      "resid_19",
+      "resid_2",
+      "resid_20",
+      "resid_21",
+      "resid_22",
+      "resid_23",
+      "resid_24",
+      "resid_25",
+      "resid_26",
+      "resid_27",
+      "resid_28",
+      "resid_29",
+      "resid_3",
+      "resid_30",
+      "resid_31",
+      "resid_32",
+      "resid_4",
+      "resid_5",
+      "resid_6",
+      "resid_7",
+      "resid_8",
+      "resid_9",
+      "resid6h_1",
+      "resid6h_10",
+      "resid6h_11",
+      "resid6h_12",
+      "resid6h_13",
+      "resid6h_14",
+      "resid6h_15",
+      "resid6h_16",
+      "resid6h_17",
+      "resid6h_18",
+      "resid6h_19",
+      "resid6h_2",
+      "resid6h_20",
+      "resid6h_21",
+      "resid6h_22",
+      "resid6h_23",
+      "resid6h_24",
+      "resid6h_25",
+      "resid6h_26",
+      "resid6h_27",
+      "resid6h_28",
+      "resid6h_29",
+      "resid6h_3",
+      "resid6h_30",
+      "resid6h_31",
+      "resid6h_32",
+      "resid6h_4",
+      "resid6h_5",
+      "resid6h_6",
+      "resid6h_7",
+      "resid6h_8",
+      "resid6h_9",
+      "resid24h_1",
+      "resid24h_10",
+      "resid24h_11",
+      "resid24h_12",
+      "resid24h_13",
+      "resid24h_14",
+      "resid24h_15",
+      "resid24h_16",
+      "resid24h_17",
+      "resid24h_18",
+      "resid24h_19",
+      "resid24h_2",
+      "resid24h_20",
+      "resid24h_21",
+      "resid24h_22",
+      "resid24h_23",
+      "resid24h_24",
+      "resid24h_25",
+      "resid24h_26",
+      "resid24h_27",
+      "resid24h_28",
+      "resid24h_29",
+      "resid24h_3",
+      "resid24h_30",
+      "resid24h_31",
+      "resid24h_32",
+      "resid24h_4",
+      "resid24h_5",
+      "resid24h_6",
+      "resid24h_7",
+      "resid24h_8",
+      "resid24h_9",
+      "resid_mean",
+      "resid_min",
+      "resid24h_mean",
+      "resid24h_min"
+    ],
+    "note": "Same 106-leak rotation test and test rows as the 5,000-row runs, but each model trains on ALL training rows of the fold (~1.5M) and uses a leak cut-off tuned on held-back training scenarios (never the test ones). 'default' = the usual 0.5 cut-off.",
+    "models": {
+      "xgboost_full": {
+        "accuracy": 0.7425001170028549,
+        "precision": 0.8558888076079005,
+        "recall": 0.5642905372817594,
+        "f1": 0.680153470526683,
+        "roc_auc": 0.8142001543358736,
+        "confusion_matrix": [
+          [
+            10015,
+            985
+          ],
+          [
+            4517,
+            5850
+          ]
+        ],
+        "events_detected": 59,
+        "events_total": 106,
+        "event_detection_rate": 0.5566037735849056,
+        "false_alarm_rate": 0.08954545454545454,
+        "threshold": 0.43125,
+        "status": "ok",
+        "fit_seconds": 1021.0,
+        "predict_seconds": 0.0,
+        "default_cutoff": {
+          "accuracy": 0.7559788458838396,
+          "precision": 0.9489458093744555,
+          "recall": 0.525320729237002,
+          "f1": 0.6762697131503788,
+          "roc_auc": 0.8142001543358736,
+          "confusion_matrix": [
+            [
+              10707,
+              293
+            ],
+            [
+              4921,
+              5446
+            ]
+          ],
+          "events_detected": 54,
+          "events_total": 106,
+          "event_detection_rate": 0.5094339622641509,
+          "false_alarm_rate": 0.026636363636363635,
+          "threshold": 0.5
+        }
+      }
+    }
+  }
+}

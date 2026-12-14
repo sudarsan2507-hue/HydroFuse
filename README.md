@@ -74,28 +74,39 @@ synthetic generator ------------------------------------------+
 
 ## Setup
 
-Requires **Python 3.11**.
+Requires **Python 3.11** ([python.org](https://www.python.org/downloads/)). One command
+creates `.venv`, installs everything in `requirements.txt` (including `pyserial` for the
+ESP32 bridge), generates the data, trains the classifier and builds the leak map:
 
 ```powershell
-py -3.11 -m venv .venv
-.venv\Scripts\python -m pip install --upgrade pip
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m pip install pyserial    # only needed for the USB hardware bridge
+git clone https://github.com/sudarsan2507-hue/HydroFuse.git
+cd HydroFuse
+powershell -ExecutionPolicy Bypass -File setup.ps1            # Windows
+# ./setup.sh                                                  # Linux / macOS
 ```
 
-## Quick start (no hardware)
+Add `-LeakDB` (Windows) or `--leakdb` (Linux/macOS) to also download the real-data
+LeakDB benchmark (~1 GB) and train its model.
+
+Then start the app:
+
+```powershell
+$env:HYDROFUSE_HARDWARE = "0"            # only if no ESP32 board is plugged in
+.venv\Scripts\python -m uvicorn backend.main:app --port 8000
+```
+
+Open <http://127.0.0.1:8000> for the dashboard, `/map` for the leak map, `/docs` for the API.
+The transformer benchmark results ship with the repo (`outputs/benchmark/results.json`),
+so that dashboard section works straight after cloning.
+
+## Quick start, step by step (what the setup script runs)
 
 ```powershell
 .venv\Scripts\python scripts\generate_synthetic.py     # Phase 3 synthetic data + soil plot
 .venv\Scripts\python scripts\fetch_satellite.py        # Phase 4 (falls back to synthetic without GEE)
 .venv\Scripts\python scripts\train_model.py            # Phase 6 model, metrics, plots
 .venv\Scripts\python run_pipeline.py --source synthetic  # Phases 5-8: features -> fusion -> map
-
-$env:HYDROFUSE_HARDWARE = "0"                          # don't look for a board
-.venv\Scripts\python -m uvicorn backend.main:app --reload
 ```
-
-Open <http://127.0.0.1:8000> for the dashboard, `/map` for the leak map, `/docs` for the API.
 
 Optional real-data check:
 
@@ -380,9 +391,13 @@ all on identical rows.
 Transformers win on the easy fixed split but generalise worse to unseen scenarios;
 gradient-boosted trees remain the best choice, and are far cheaper to train.
 
-The benchmark needs a separate environment (AutoGluon pins older numpy/sklearn):
+The benchmark needs a separate environment (AutoGluon pins older numpy/sklearn),
+pinned in `requirements-tabular.lock.txt`:
 
 ```powershell
+py -3.11 -m venv .venv-tabular
+.venv-tabular\Scripts\python -m pip install -r requirements-tabular.lock.txt
+curl.exe -L --create-dirs -o outputs\benchmark\xtab\iter_2k.ckpt "https://raw.githubusercontent.com/BingzhaoZhu/XTab/main/pretrained%20checkpoints/iter_2k.ckpt"
 .venv\Scripts\python scripts\fetch_more_leakdb.py 11 110            # extra LeakDB scenarios
 .venv\Scripts\python scripts\export_benchmark.py --leakdb-all-v2    # identical splits for both venvs
 .venv-tabular\Scripts\python scripts\prepare_xtab_checkpoint.py outputs\benchmark\xtab\iter_2k.ckpt

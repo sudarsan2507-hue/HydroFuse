@@ -8,7 +8,12 @@ __pycache__/
 # Whole directory, not just top-level files: LeakDB's extracted scenarios and
 # the synthetic parquet output both live in nested subfolders.
 data/
-outputs/
+outputs/*
+# ...except the tabular-transformer benchmark results: they take hours to
+# recompute (scripts/benchmark_tabular.py), and the dashboard reads them.
+!outputs/benchmark/
+outputs/benchmark/*
+!outputs/benchmark/results.json
 
 # Local Claude Code skills - not part of the shipped project.
 .claude/skills/
