@@ -5,8 +5,8 @@
 //   BME280 (temp + humidity + pressure), same bus  SDA=GPIO8  SCL=GPIO9
 //     -> address 0x76 (SDO to GND) when the HW-290 is fitted: its BMP180 owns 0x77
 //   DHT11 data (optional fallback humidity)        GPIO41
-//   Capacitive soil probe 1 (AO)                   GPIO5
-//   Capacitive soil probe 2 (AO)                   GPIO6
+//   Capacitive soil probe 1 (AO)                   GPIO15 (ADC2_CH4)
+//   Capacitive soil probe 2 (AO)                   GPIO7  (ADC1_CH6)
 //   Everything on 3.3 V.
 //
 // Every READING_INTERVAL_MS it prints over the USB serial port:
@@ -37,8 +37,8 @@
 static const int SDA_PIN = 8;
 static const int SCL_PIN = 9;
 static const int DHT_PIN = 41;
-static const int SOIL1_PIN = 5;
-static const int SOIL2_PIN = 6;
+static const int SOIL1_PIN = 15;
+static const int SOIL2_PIN = 7;
 static const int BOOT_PIN = 0;
 
 static const uint32_t READING_INTERVAL_MS = 2000;  // fast cadence for live demos
@@ -64,6 +64,10 @@ static uint32_t lastReadingMs = 0;
 static uint32_t sequence = 0;
 
 static float lastDhtTemp = NAN, lastDhtHum = NAN;
+// Last raw soil readings. A capacitive probe outputs ~1.2-2.6 V; a reading this
+// close to 0 V means its VCC/GND is missing, so STATUS reports "no-signal".
+static int lastSoil1 = -1, lastSoil2 = -1;
+static const int SOIL_NO_SIGNAL_RAW = 60;
 static float simPressure = 1013.0f;
 static float simMag[3] = {22.0f, -8.0f, 38.0f};
 static float accel[BURST_SAMPLES][3];
@@ -397,7 +401,7 @@ static int readSoil(int pin) {
 }
 
 static void printStatus() {
-  Serial.print("STATUS {\"fw\":\"hydrofuse-node 1.3\",\"chip\":\"ESP32-S3\",\"seq\":");
+  Serial.print("STATUS {\"fw\":\"hydrofuse-node 1.4\",\"chip\":\"ESP32-S3\",\"seq\":");
   Serial.print(sequence);
   Serial.print(",\"uptime_ms\":");
   Serial.print(millis());
@@ -413,7 +417,12 @@ static void printStatus() {
   }
   Serial.print("],\"i2c_bus\":\"");
   Serial.print(i2cBusOk ? "ok" : "stuck_low");
-  Serial.print("\",\"sensors\":{\"soil1\":\"capacitive-gpio5\",\"soil2\":\"capacitive-gpio6\",\"accel\":\"");
+  Serial.printf("\",\"pins\":{\"sda\":%d,\"scl\":%d,\"dht\":%d,\"soil1\":%d,\"soil2\":%d}", SDA_PIN, SCL_PIN, DHT_PIN, SOIL1_PIN, SOIL2_PIN);
+  Serial.print(",\"sensors\":{\"soil1\":\"");
+  Serial.print(lastSoil1 >= 0 && lastSoil1 < SOIL_NO_SIGNAL_RAW ? "no-signal-gpio15" : "capacitive-gpio15");
+  Serial.print("\",\"soil2\":\"");
+  Serial.print(lastSoil2 >= 0 && lastSoil2 < SOIL_NO_SIGNAL_RAW ? "no-signal-gpio7" : "capacitive-gpio7");
+  Serial.print("\",\"accel\":\"");
   Serial.print(hasMpu ? "mpu6050" : "simulated");
   Serial.print("\",\"mag\":\"");
   Serial.print(hasHmc ? "hmc5883l" : (hasQmc ? "qmc5883l" : "simulated"));
@@ -429,6 +438,7 @@ static void printStatus() {
 static void printReading() {
   int soil1 = readSoil(SOIL1_PIN);
   int soil2 = readSoil(SOIL2_PIN);
+  lastSoil1 = soil1; lastSoil2 = soil2;
   captureBurst();
 
   float mag[3];
@@ -508,6 +518,49 @@ static void printReading() {
   Serial.println('}');
 }
 
+// ---------------------------------------------------------------- I2C detection (hot-plug)
+// Runs at boot and then every I2C_REDETECT_MS while any I2C sensor is missing or
+// the bus is stuck, so a board wired up (or re-powered) after boot is picked up
+// without a reset. Sensors already found are left alone.
+static const uint32_t I2C_REDETECT_MS = 10000;
+static uint32_t lastI2cDetectMs = 0;
+static bool wireStarted = false;
+
+static bool i2cSensorMissing() {
+  return !i2cBusOk || !hasMpu || !(hasHmc || hasQmc) || !(hasBmp || hasBme);
+}
+
+static void detectI2cSensors(bool firstTime) {
+  // The line check reconfigures SDA/SCL as plain GPIOs, so release Wire first.
+  if (wireStarted) { Wire.end(); wireStarted = false; }
+  bool wasOk = i2cBusOk;
+  if (!i2cBusRecover()) {
+    if (firstTime || wasOk) {
+      Serial.println("WARN i2c bus stuck low (SDA/SCL): check sensor VCC/GND wiring; I2C sensors skipped");
+    }
+    i2cBusOk = false;
+    hasMpu = hasHmc = hasQmc = hasBmp = hasBme = false;
+    bmeOk = false;
+    i2cFoundCount = 0;
+    return;
+  }
+  i2cBusOk = true;
+  Wire.begin(SDA_PIN, SCL_PIN, 400000);
+  Wire.setTimeOut(20);                         // ms; a sensor dropping out must not stall a reading
+  wireStarted = true;
+  int before = (int)hasMpu + hasHmc + hasQmc + hasBmp + hasBme;
+  if (!hasMpu) hasMpu = mpuInit(0x68) || mpuInit(0x69);   // also enables aux bypass
+  i2cScan();                                   // scan after bypass so the mag shows up
+  if (!hasHmc && !hasQmc) { hasHmc = hmcInit(); hasQmc = !hasHmc && qmcInit(); }
+  if (!hasBmp) hasBmp = bmpInit();
+  if (!hasBme) { hasBme = bmeInit(); bmeOk = hasBme; }   // 0x76, then 0x77
+  int after = (int)hasMpu + hasHmc + hasQmc + hasBmp + hasBme;
+  if (!firstTime && (after != before || !wasOk)) {
+    Serial.printf("INFO i2c re-detect: %d device(s) on bus, mpu=%d mag=%d bmp=%d bme=%d\n",
+                  i2cFoundCount, hasMpu, hasHmc || hasQmc, hasBmp, hasBme);
+  }
+}
+
 // ---------------------------------------------------------------- Arduino
 void setup() {
   Serial.begin(115200);
@@ -517,22 +570,10 @@ void setup() {
   analogSetAttenuation(ADC_11db);  // full 0-3.3 V range for the soil probes
   delay(1500);
 
-  i2cBusOk = i2cBusRecover();
-  if (i2cBusOk) {
-    Wire.begin(SDA_PIN, SCL_PIN, 400000);
-    Wire.setTimeOut(20);                       // ms; a sensor dropping out must not stall a reading
-    hasMpu = mpuInit(0x68) || mpuInit(0x69);   // also enables aux bypass
-    i2cScan();                                 // scan after bypass so the mag shows up
-    hasHmc = hmcInit();
-    hasQmc = !hasHmc && qmcInit();
-    hasBmp = bmpInit();
-    hasBme = bmeInit();         // 0x76, then 0x77 (only free if no BMP180 there)
-    bmeOk = hasBme;
-  } else {
-    Serial.println("WARN i2c bus stuck low (SDA/SCL): check sensor VCC/GND wiring; I2C sensors skipped");
-  }
+  detectI2cSensors(true);
+  lastI2cDetectMs = millis();
 
-  Serial.println("BOOT hydrofuse-node 1.3 ready");
+  Serial.println("BOOT hydrofuse-node 1.4 ready");
   printStatus();
 }
 
@@ -544,6 +585,11 @@ void loop() {
     delay(30);
   }
   lastButton = button;
+
+  if (i2cSensorMissing() && millis() - lastI2cDetectMs >= I2C_REDETECT_MS) {
+    lastI2cDetectMs = millis();
+    detectI2cSensors(false);
+  }
 
   if (millis() - lastReadingMs >= READING_INTERVAL_MS) {
     lastReadingMs = millis();

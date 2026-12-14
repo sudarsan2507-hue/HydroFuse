@@ -150,6 +150,13 @@ raised a false alarm here.
 
 ![Scenario 3: rain](docs/screenshots/scenario_rain.png)
 
+**Live status panel.** The sidebar's **Live status** button opens a panel listing every
+connection on the node (USB link, both soil probes, DHT11, I2C bus, MPU6050, magnetometer,
+BMP180, BME280) with its wiring, a live OK / not-found / no-signal state, the current value
+and a hint for what to check. The button's dot and issue badge update even while it's closed.
+Pins come from the firmware itself (`pins` in its STATUS line), so the panel always shows the
+wiring the board is really using.
+
 The dashboard's 3-step demo walks through the same three cases on the real board:
 
 ![3-step demo](docs/screenshots/dashboard_demo.png)
@@ -220,8 +227,8 @@ steps: [firmware/WIRING.md](firmware/WIRING.md).
 | HW-290 SDA / SCL | GPIO8 / GPIO9 | shared |
 | BME280 SDA / SCL (I2C address **0x76**) | GPIO8 / GPIO9 | shared |
 | DHT11 *(optional fallback)* | GPIO41 | shared |
-| Soil probe 1 | GPIO5 | `node_01` |
-| Soil probe 2 | GPIO6 | `node_02` |
+| Soil probe 1 | GPIO15 | `node_01` |
+| Soil probe 2 | GPIO7 | `node_02` |
 
 ```powershell
 .venv\Scripts\python firmware\build_flash.py      # build + flash, auto-detects the board; press RST after

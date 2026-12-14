@@ -1,6 +1,7 @@
 // HydroFuse live node panel + 3-step demo.
 // Polls /api/live once a second and renders: connection banner, live verdict,
-// probe map, signal meters, charts, readout and the demo checklists.
+// probe map, signal meters, charts, readout, the demo checklists and the
+// "Live status" connection panel.
 // Animations only touch transform/opacity (project dynamic-ui guardrail).
 
 (() => {
@@ -216,7 +217,7 @@
 
     const sensors = fw?.sensors || {};
     const chips = Object.entries(sensors).map(([k, v]) => {
-      const sim = String(v).includes("simulated") || String(v).includes("internal");
+      const sim = String(v).includes("simulated") || String(v).includes("internal") || String(v).includes("no-signal");
       return `<span class="chip ${sim ? "sim" : "real"}" title="${sim ? "not detected: simulated or fallback" : "real sensor"}">${k}: ${v}</span>`;
     });
     if (fw?.i2c_bus === "stuck_low") {
@@ -297,6 +298,146 @@
     });
   }
 
+  // ------------------------------------------------------------ live connection status
+  // One row per physical connection on the node. Pins come from the firmware's
+  // STATUS line (firmware 1.4+), so the panel always shows the wiring the board
+  // is actually using; the defaults below are only for older firmware.
+  const DEFAULT_PINS = { sda: 8, scl: 9, dht: 41, soil1: 15, soil2: 7 };
+  const SOIL_NO_SIGNAL = 60;
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const wiring = (...parts) => parts.map((p) => `<span>${esc(p)}</span>`).join("");
+  const fmt = (v, d = 1, unit = "") => (typeof v === "number" && isFinite(v) ? `${v.toFixed(d)}${unit}` : "–");
+
+  function connectionRows(data) {
+    const bridge = data.bridge || {};
+    const fw = bridge.firmware_status || {};
+    const s = fw.sensors || {};
+    const latest = data.latest || null;
+    const pins = { ...DEFAULT_PINS, ...(fw.pins || {}) };
+    const i2c = fw.i2c || [];
+    const streaming = bridge.mode === "streaming" && latest;
+    const rows = [];
+    const add = (part, sub, wire, state, label, value, hint = "") =>
+      rows.push({ part, sub, wire, state, label, value, hint });
+
+    // USB link
+    const usbState = { streaming: "ok", listening: "warn", booting: "warn", booted: "warn", starting: "warn", disabled: "off" }[bridge.mode] || "bad";
+    const ago = bridge.seconds_since_data;
+    add("ESP32-S3 board", fw.fw || "firmware ?", wiring(`USB → ${bridge.port || "?"}`), usbState,
+      (bridge.mode || "unknown").replace("_", " "),
+      `${bridge.readings_received ?? 0} readings${typeof ago === "number" ? ` · last ${ago.toFixed(0)} s ago` : ""}`,
+      usbState === "bad" || usbState === "off" ? (MODE_TEXT[bridge.mode] || [])[1] || "" : "");
+
+    if (!streaming) {
+      return { rows, live: false };
+    }
+
+    // Soil probes
+    [["soil1", 0, "Soil probe 1", "node_01"], ["soil2", 1, "Soil probe 2", "node_02"]].forEach(([key, i, name, node]) => {
+      const raw = latest.soil_raw?.[i];
+      const noSignal = String(s[key] || "").startsWith("no-signal") || (typeof raw === "number" && raw < SOIL_NO_SIGNAL);
+      add(name, `capacitive · ${node}`, wiring("VCC → 3V3", "GND → GND", `AO → GPIO${pins[key]}`),
+        noSignal ? "bad" : "ok", noSignal ? "no signal (0 V)" : "reading",
+        `raw ${raw ?? "–"} · ${fmt(latest.moisture_pct?.[i], 0, " % wet")}`,
+        noSignal ? "A powered probe gives ~1 V in water, ~2.5 V in air, never 0. Check its VCC and GND wires." : "");
+    });
+
+    // DHT11
+    const dhtOk = !!latest.dht_ok;
+    add("DHT11", "humidity + temperature", wiring("VCC → 3V3", "GND → GND", `DATA → GPIO${pins.dht}`),
+      dhtOk ? "ok" : (latest.bme_ok ? "off" : "bad"), dhtOk ? "answering" : (latest.bme_ok ? "not used (BME280 active)" : "not answering"),
+      dhtOk && s.humidity === "dht11" ? `${fmt(latest.humidity_pct, 0, " % RH")}` : "–",
+      dhtOk || latest.bme_ok ? "" : "Check VCC, GND and DATA. A bare 4-pin DHT11 also needs 10 kΩ from DATA to 3V3.");
+
+    // I2C bus
+    const busStuck = fw.i2c_bus === "stuck_low";
+    add("I2C bus", "shared by HW-290 + BME280", wiring(`SDA → GPIO${pins.sda}`, `SCL → GPIO${pins.scl}`),
+      busStuck ? "bad" : (i2c.length ? "ok" : "warn"),
+      busStuck ? "stuck low" : (i2c.length ? `${i2c.length} device(s)` : "no devices"),
+      i2c.length ? i2c.join(" ") : "–",
+      busStuck ? "SDA/SCL are held at 0 V: a sensor board without VCC, or SDA/SCL touching GND."
+        : (i2c.length ? "" : "Bus is free but nothing answers: check VCC/GND to the HW-290 and BME280."));
+
+    // HW-290 parts
+    const mpu = s.accel === "mpu6050";
+    add("MPU6050", "HW-290 · vibration", wiring("VCC_IN → 3V3", "GND → GND", "on I2C (0x68)"),
+      mpu ? "ok" : "bad", mpu ? "found" : "not found", mpu ? `${fmt((latest.vib_rms_g ?? NaN) * 1000, 1, " mg rms")} · peak ${fmt(latest.dominant_freq_hz, 0, " Hz")}` : "simulated");
+    const mag = s.mag === "hmc5883l" || s.mag === "qmc5883l";
+    add("Magnetometer", `HW-290 · ${mag ? s.mag.toUpperCase() : "QMC5883L / HMC5883L"}`, wiring("via MPU6050 bypass", "0x0D / 0x1E"),
+      mag ? "ok" : "bad", mag ? "found" : "not found", mag ? fmt(latest.mag_ut, 1, " µT") : "simulated");
+    const bmp = s.pressure === "bmp180" || (latest.bme_ok && i2c.includes("0x77"));
+    add("BMP180", "HW-290 · pressure", wiring("on I2C (0x77)"),
+      bmp ? "ok" : (latest.bme_ok ? "off" : "bad"), bmp ? "found" : (latest.bme_ok ? "not needed (BME280)" : "not found"),
+      s.pressure === "bmp180" ? fmt(latest.pressure_hpa, 1, " hPa") : "–");
+
+    // BME280
+    const bme = !!latest.bme_ok;
+    add("BME280", "temp + humidity + pressure", wiring("VIN → 3V3", "GND → GND", `SDA → GPIO${pins.sda}`, `SCL → GPIO${pins.scl}`, "SDO → GND (0x76)"),
+      bme ? "ok" : "bad", bme ? "found" : "not found",
+      bme ? `${fmt(latest.temp_c, 1, " °C")} · ${fmt(latest.humidity_pct, 0, " % RH")} · ${fmt(latest.pressure_hpa, 1, " hPa")}` : "–");
+
+    return { rows, live: true };
+  }
+
+  function diagnose(data, rows, live) {
+    const bridge = data.bridge || {};
+    if (!live) {
+      const [title, hint] = MODE_TEXT[bridge.mode] || ["Waiting for the board", ""];
+      return { state: bridge.mode === "disabled" ? "warn" : "bad", html: `<b>${esc(title)}.</b> ${esc(hint)}` };
+    }
+    const by = Object.fromEntries(rows.map((r) => [r.part, r]));
+    const probesDead = by["Soil probe 1"].state === "bad" && by["Soil probe 2"].state === "bad";
+    const i2cDead = by["I2C bus"].state !== "ok";
+    const dhtDead = by["DHT11"].state === "bad";
+    if (probesDead && i2cDead && dhtDead) {
+      return { state: "bad", html: "<b>No sensor is getting power.</b> Both probes read 0 V, no I2C device answers and the DHT11 is silent. "
+        + "When everything is dead at once it is the shared supply: check the jumper from the ESP32-S3 <b>3V3</b> pin to the breadboard <b>+</b> rail and from <b>GND</b> to the <b>−</b> rail (long breadboards often split the rail in the middle). A multimeter across any sensor's VCC–GND should read 3.3 V." };
+    }
+    const bad = rows.filter((r) => r.state === "bad");
+    if (bad.length) {
+      return { state: "warn", html: `<b>${bad.length} connection${bad.length > 1 ? "s" : ""} need attention:</b> ${bad.map((r) => esc(r.part)).join(", ")}. See the hint under each one.` };
+    }
+    return { state: "ok", html: "<b>All connected parts are reporting.</b>" };
+  }
+
+  function renderConnections(data) {
+    const { rows, live } = connectionRows(data);
+    const diag = diagnose(data, rows, live);
+    const issues = rows.filter((r) => r.state === "bad").length;
+
+    const dot = $("conn-open-dot");
+    if (dot) dot.className = `conn-open-dot ${diag.state}`;
+    const badge = $("conn-badge");
+    if (badge) {
+      badge.hidden = issues === 0;
+      badge.textContent = `${issues} issue${issues === 1 ? "" : "s"}`;
+    }
+
+    const overlay = $("conn-overlay");
+    if (!overlay || overlay.hidden) return;   // only redraw the table while it is open
+    $("conn-diagnosis").className = `conn-diagnosis ${diag.state}`;
+    $("conn-diagnosis").innerHTML = diag.html;
+    $("conn-updated").textContent = `updated ${new Date().toLocaleTimeString()} · ${rows.length} connections`;
+    $("conn-rows").innerHTML = rows.map((r) => `
+      <tr>
+        <td class="conn-part">${esc(r.part)}<small>${esc(r.sub)}</small></td>
+        <td class="conn-wiring">${r.wire}</td>
+        <td><span class="conn-st ${r.state}">${esc(r.label)}</span>${r.hint ? `<span class="conn-hint">${esc(r.hint)}</span>` : ""}</td>
+        <td class="conn-value">${esc(r.value)}</td>
+      </tr>`).join("");
+  }
+
+  let lastLiveData = null;
+  function initConnectionPanel() {
+    const overlay = $("conn-overlay");
+    const open = () => { overlay.hidden = false; if (lastLiveData) renderConnections(lastLiveData); $("conn-close").focus(); };
+    const close = () => { overlay.hidden = true; };
+    $("conn-open")?.addEventListener("click", open);
+    $("conn-close")?.addEventListener("click", close);
+    overlay?.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) close(); });
+  }
+
   // ------------------------------------------------------------ loop
   let polling = false;
   async function poll() {
@@ -315,8 +456,12 @@
       renderCharts(data.series, data.latest, data.analysis);
       renderReadout(data.latest, bridge.firmware_status);
       renderDemo(data.analysis);
+      lastLiveData = data;
+      renderConnections(data);
     } catch (err) {
       renderBanner({ mode: "error", last_error: "server unreachable" });
+      lastLiveData = { bridge: { mode: "error" } };
+      renderConnections(lastLiveData);
     } finally {
       polling = false;
     }
@@ -324,6 +469,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initDemoControls();
+    initConnectionPanel();
     poll();
     setInterval(poll, POLL_MS);
   });

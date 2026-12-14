@@ -7,8 +7,8 @@
 | HW-290 (MPU6050 0x68, QMC5883L 0x0D, BMP180 0x77) | SDA / SCL | GPIO8 / GPIO9 |
 | BME280 (temp + humidity + pressure, chip id 0x60) | SDA / SCL | GPIO8 / GPIO9 (same bus) |
 | DHT11 *(optional fallback for humidity)* | DAT | GPIO41 |
-| Capacitive soil probe 1 | AO | GPIO5 → stored as `node_01` |
-| Capacitive soil probe 2 | AO | GPIO6 → stored as `node_02` |
+| Capacitive soil probe 1 | AO | GPIO15 → stored as `node_01` |
+| Capacitive soil probe 2 | AO | GPIO7 → stored as `node_02` |
 
 The magnetometer sits behind the MPU6050; the firmware enables I2C bypass
 before scanning, so it shows up at 0x0D.
@@ -61,6 +61,10 @@ server does not reset the board.
    (or the DHT11 if no BME280 is fitted) for 3–4 s, then dip probe 1 → `RAIN`.
 
 ## Troubleshooting
+
+Open the dashboard's **Live status** panel first: it shows every connection's live state and
+what to check. Since firmware 1.4, I2C sensors connected or powered *after* boot are found
+within 10 s (no reset), and a probe stuck near 0 V is reported as `no-signal`.
 
 - **Dashboard shows "I2C bus stuck low"** (STATUS `"i2c_bus":"stuck_low"`): SDA
   (GPIO8) and/or SCL (GPIO9) read LOW at boot. Almost always a sensor board on

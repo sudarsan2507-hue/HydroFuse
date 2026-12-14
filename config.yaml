@@ -270,8 +270,8 @@ hardware:
   # dashboard and map can show *which* probe is wet. Vibration and weather
   # come from the shared HW-290/DHT11 and are stored on both.
   probe_nodes:
-    soil_raw: "node_01"      # probe 1, GPIO5
-    soil_raw_2: "node_02"    # probe 2, GPIO6
+    soil_raw: "node_01"      # probe 1, GPIO15
+    soil_raw_2: "node_02"    # probe 2, GPIO7
   # Seconds of history kept in memory for the live charts / analysis.
   history_seconds: 600
   # A port that is open but silent this long is reported as "silent".

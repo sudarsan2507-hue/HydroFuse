@@ -40,6 +40,10 @@
 
       <div class="sidebar-actions">
         <a class="btn btn-primary" href="/map" target="_blank" rel="noopener">Open live map →</a>
+        <button class="btn btn-ghost conn-open" id="conn-open" type="button">
+          <span class="conn-open-dot" id="conn-open-dot"></span>Live status
+          <span class="conn-badge" id="conn-badge" hidden></span>
+        </button>
         <a class="btn btn-ghost" href="/docs" target="_blank" rel="noopener">API reference</a>
       </div>
 
@@ -152,13 +156,13 @@
               <g class="probe" id="probe-1" transform="translate(95 0)">
                 <circle cx="0" cy="100" r="42" class="probe-halo" fill="url(#probe-halo)" />
                 <rect x="-5" y="34" width="10" height="72" rx="3" class="probe-body" />
-                <text x="0" y="24" class="probe-label">probe 1 · GPIO5</text>
+                <text x="0" y="24" class="probe-label">probe 1 · GPIO15</text>
                 <text x="0" y="158" class="probe-value" id="probe-1-value">—</text>
               </g>
               <g class="probe" id="probe-2" transform="translate(225 0)">
                 <circle cx="0" cy="100" r="42" class="probe-halo" fill="url(#probe-halo)" />
                 <rect x="-5" y="34" width="10" height="72" rx="3" class="probe-body" />
-                <text x="0" y="24" class="probe-label">probe 2 · GPIO6</text>
+                <text x="0" y="24" class="probe-label">probe 2 · GPIO7</text>
                 <text x="0" y="158" class="probe-value" id="probe-2-value">—</text>
               </g>
             </svg>
@@ -333,6 +337,28 @@
       </footer>
 
     </main>
+  </div>
+
+  <!-- Live connection status: every wire on the node and whether it is answering right now -->
+  <div class="conn-overlay" id="conn-overlay" hidden>
+    <div class="conn-panel" role="dialog" aria-modal="true" aria-labelledby="conn-title">
+      <div class="conn-head">
+        <div>
+          <h3 id="conn-title">Live connection status</h3>
+          <p class="conn-updated" id="conn-updated">waiting for the board…</p>
+        </div>
+        <button class="conn-close" id="conn-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="conn-diagnosis" id="conn-diagnosis"></div>
+      <div class="conn-table-wrap">
+        <table class="conn-table">
+          <thead><tr><th>Part</th><th>Wiring (ESP32-S3)</th><th>Status</th><th>Live value</th></tr></thead>
+          <tbody id="conn-rows"></tbody>
+        </table>
+      </div>
+      <p class="conn-foot">Updates live (the board reports every 2 s). Power for every part comes from the ESP32-S3 <b>3V3</b> and <b>GND</b> pins.
+        I2C sensors plugged in later are found within 10 s, no reset needed.</p>
+    </div>
   </div>
 
   <script src="/static/app.js"></script>

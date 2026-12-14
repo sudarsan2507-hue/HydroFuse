@@ -655,3 +655,52 @@ body {
 .bench-note { margin: 12px 0 0; color: var(--text-dim); font-size: 0.74rem; }
 @media (max-width: 1100px) { .bench-grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .bench-row { grid-template-columns: 1.4fr 1fr 0.8fr; } .bench-row > :nth-child(n+4) { display: none; } }
+
+
+/* ============================================================
+   Live connection status panel
+   ============================================================ */
+.conn-open { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font: inherit; }
+.conn-open-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); flex: none; }
+.conn-open-dot.ok { background: #36e39a; box-shadow: 0 0 10px rgba(54, 227, 154, 0.6); }
+.conn-open-dot.warn { background: var(--spark); box-shadow: 0 0 10px var(--spark-dim); }
+.conn-open-dot.bad { background: var(--ember); box-shadow: 0 0 10px var(--ember-glow); animation: conn-blink 1.4s infinite; }
+.conn-badge { font-family: var(--font-mono); font-size: 0.66rem; padding: 1px 7px; border-radius: 999px; background: var(--ember); color: #1a0703; font-weight: 600; }
+@keyframes conn-blink { 50% { opacity: 0.35; } }
+
+.conn-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(3, 4, 10, 0.72); backdrop-filter: blur(6px); }
+.conn-overlay[hidden] { display: none; }
+.conn-panel { width: min(980px, 100%); max-height: 90vh; overflow: auto; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 18px; padding: 22px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); animation: conn-in 0.25s var(--ease); }
+@keyframes conn-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.conn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+.conn-head h3 { margin: 0; font-size: 1.15rem; }
+.conn-updated { margin: 4px 0 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-dim); }
+.conn-close { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); width: 34px; height: 34px;
+  border-radius: 10px; font-size: 1.2rem; cursor: pointer; }
+.conn-close:hover { border-color: var(--flux); color: var(--flux); }
+.conn-diagnosis { border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.86rem; line-height: 1.45; border: 1px solid var(--border); }
+.conn-diagnosis.ok { border-color: rgba(54, 227, 154, 0.45); background: rgba(54, 227, 154, 0.07); }
+.conn-diagnosis.warn { border-color: var(--spark-dim); background: rgba(255, 201, 60, 0.07); }
+.conn-diagnosis.bad { border-color: var(--ember); background: rgba(255, 90, 60, 0.08); }
+.conn-diagnosis b { color: var(--text-primary); }
+.conn-table-wrap { overflow-x: auto; }
+.conn-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.conn-table th { text-align: left; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-dim); font-weight: 500; padding: 0 10px 8px; border-bottom: 1px solid var(--border); }
+.conn-table td { padding: 10px; border-bottom: 1px solid rgba(35, 42, 74, 0.6); vertical-align: top; }
+.conn-part { font-weight: 600; }
+.conn-part small { display: block; color: var(--text-dim); font-weight: 400; font-size: 0.72rem; margin-top: 2px; }
+.conn-wiring { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-secondary); line-height: 1.6; }
+.conn-wiring span { white-space: nowrap; margin-right: 10px; }
+.conn-value { font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-secondary); }
+.conn-st { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 9px;
+  border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+.conn-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.conn-st.ok { color: #36e39a; border-color: rgba(54, 227, 154, 0.4); }
+.conn-st.warn { color: var(--spark); border-color: var(--spark-dim); }
+.conn-st.bad { color: var(--ember); border-color: rgba(255, 90, 60, 0.45); }
+.conn-st.off { color: var(--text-dim); }
+.conn-hint { display: block; color: var(--text-dim); font-size: 0.72rem; margin-top: 4px; white-space: normal; }
+.conn-foot { margin: 14px 0 0; font-size: 0.74rem; color: var(--text-dim); }
