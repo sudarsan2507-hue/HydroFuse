@@ -221,7 +221,9 @@
     });
     if (fw?.i2c) chips.push(`<span class="chip">I2C: ${fw.i2c.join(" ") || "none"}</span>`);
     if (latest.tone_injected) chips.push(`<span class="chip tone">60 Hz tone injected (BOOT)</span>`);
-    if (!latest.dht_ok) chips.push(`<span class="chip sim">DHT11 not answering</span>`);
+    if (!latest.bme_ok && !latest.dht_ok) chips.push(`<span class="chip sim">No humidity sensor answering (BME280 / DHT11)</span>`);
+    const humLabel = document.getElementById("hum-sensor");
+    if (humLabel) humLabel.textContent = latest.bme_ok ? "BME280" : (latest.dht_ok ? "DHT11" : "simulated");
     $("sensor-chips").innerHTML = chips.join("");
   }
 

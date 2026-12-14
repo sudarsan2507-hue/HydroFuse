@@ -2,7 +2,9 @@
 //
 // Wiring (see firmware/WIRING.md):
 //   HW-290 (MPU6050 + HMC5883L/QMC5883L + BMP180)  SDA=GPIO8  SCL=GPIO9
-//   DHT11 data                                     GPIO4
+//   BME280 (temp + humidity + pressure), same bus  SDA=GPIO8  SCL=GPIO9
+//     -> address 0x76 (SDO to GND) when the HW-290 is fitted: its BMP180 owns 0x77
+//   DHT11 data (optional fallback humidity)        GPIO4
 //   Capacitive soil probe 1 (AO)                   GPIO5
 //   Capacitive soil probe 2 (AO)                   GPIO6
 //   Everything on 3.3 V.
@@ -18,6 +20,9 @@
 //
 // A sensor that fails to answer is SIMULATED and flagged as such in STATUS,
 // so the dashboard never presents a made-up number as a measurement.
+//
+// Environment source priority: BME280 (temp, humidity, pressure) when it answers;
+// otherwise BMP180 for temp + pressure and DHT11 for humidity, as before.
 //
 // BOOT button: toggles injection of a 60 Hz tone (centre of the configured
 // 40-80 Hz leak band) on top of the *real* accelerometer burst - a stand-in
@@ -47,6 +52,9 @@ static bool hasMpu = false;  static uint8_t mpuAddr = 0x68;
 static bool hasHmc = false;
 static bool hasQmc = false;
 static bool hasBmp = false;
+static bool hasBme = false;  static uint8_t bmeAddr = 0x76;
+static bool bmeOk = false;   // last BME280 read succeeded
+static int bmeFailStreak = 0;
 static bool dhtOk = false;
 static int dhtFailStreak = 0;
 
@@ -214,6 +222,81 @@ static bool bmpRead(float &tempC, float &pressureHpa) {
   return true;
 }
 
+// ---------------------------------------------------------------- BME280
+// Bosch BME280 datasheet: chip id 0x60 at 0xD0, calibration at 0x88-0xA1 and
+// 0xE1-0xE7, compensation formulas from section 8.1 (floating point).
+static uint16_t bT1, bP1;
+static int16_t bT2, bT3, bP2, bP3, bP4, bP5, bP6, bP7, bP8, bP9;
+static uint8_t bH1, bH3;
+static int16_t bH2, bH4, bH5;
+static int8_t bH6;
+
+static bool bmeInitAt(uint8_t addr) {
+  uint8_t id = 0;
+  if (!i2cPresent(addr) || !i2cRead(addr, 0xD0, &id, 1) || id != 0x60) return false;
+  i2cWrite(addr, 0xE0, 0xB6);   // soft reset
+  delay(5);
+  uint8_t c[26], h[7];
+  if (!i2cRead(addr, 0x88, c, 26) || !i2cRead(addr, 0xE1, h, 7)) return false;
+  bT1 = c[0] | (c[1] << 8);   bT2 = c[2] | (c[3] << 8);   bT3 = c[4] | (c[5] << 8);
+  bP1 = c[6] | (c[7] << 8);   bP2 = c[8] | (c[9] << 8);   bP3 = c[10] | (c[11] << 8);
+  bP4 = c[12] | (c[13] << 8); bP5 = c[14] | (c[15] << 8); bP6 = c[16] | (c[17] << 8);
+  bP7 = c[18] | (c[19] << 8); bP8 = c[20] | (c[21] << 8); bP9 = c[22] | (c[23] << 8);
+  bH1 = c[25];
+  bH2 = h[0] | (h[1] << 8);
+  bH3 = h[2];
+  bH4 = (int16_t)((int8_t)h[3] * 16) | (h[4] & 0x0F);
+  bH5 = (int16_t)((int8_t)h[5] * 16) | (h[4] >> 4);
+  bH6 = (int8_t)h[6];
+  // ctrl_hum must be written before ctrl_meas for it to take effect.
+  i2cWrite(addr, 0xF2, 0x01);   // humidity oversampling x1
+  i2cWrite(addr, 0xF5, 0x00);   // standby 0.5 ms, IIR filter off (fast breath response)
+  i2cWrite(addr, 0xF4, 0x27);   // temp x1, pressure x1, normal mode
+  delay(10);
+  bmeAddr = addr;
+  return true;
+}
+
+static bool bmeInit() {
+  return bmeInitAt(0x76) || bmeInitAt(0x77);
+}
+
+static bool bmeRead(float &tempC, float &humidity, float &pressureHpa) {
+  uint8_t d[8];
+  if (!i2cRead(bmeAddr, 0xF7, d, 8)) return false;
+  int32_t adcP = ((int32_t)d[0] << 12) | ((int32_t)d[1] << 4) | (d[2] >> 4);
+  int32_t adcT = ((int32_t)d[3] << 12) | ((int32_t)d[4] << 4) | (d[5] >> 4);
+  int32_t adcH = ((int32_t)d[6] << 8) | d[7];
+  if (adcT == 0x80000 || adcP == 0x80000 || adcH == 0x8000) return false;  // not measured yet
+
+  double v1 = (adcT / 16384.0 - bT1 / 1024.0) * bT2;
+  double v2 = (adcT / 131072.0 - bT1 / 8192.0);
+  v2 = v2 * v2 * bT3;
+  double tFine = v1 + v2;
+  tempC = (float)(tFine / 5120.0);
+
+  v1 = tFine / 2.0 - 64000.0;
+  v2 = v1 * v1 * bP6 / 32768.0;
+  v2 = v2 + v1 * bP5 * 2.0;
+  v2 = v2 / 4.0 + bP4 * 65536.0;
+  v1 = (bP3 * v1 * v1 / 524288.0 + bP2 * v1) / 524288.0;
+  v1 = (1.0 + v1 / 32768.0) * bP1;
+  if (v1 == 0.0) return false;
+  double p = 1048576.0 - adcP;
+  p = (p - v2 / 4096.0) * 6250.0 / v1;
+  v1 = bP9 * p * p / 2147483648.0;
+  v2 = p * bP8 / 32768.0;
+  p = p + (v1 + v2 + bP7) / 16.0;
+  pressureHpa = (float)(p / 100.0);
+
+  double h = tFine - 76800.0;
+  h = (adcH - (bH4 * 64.0 + bH5 / 16384.0 * h)) *
+      (bH2 / 65536.0 * (1.0 + bH6 / 67108864.0 * h * (1.0 + bH3 / 67108864.0 * h)));
+  h = h * (1.0 - bH1 * h / 524288.0);
+  humidity = (float)constrain(h, 0.0, 100.0);
+  return pressureHpa > 300.0f && pressureHpa < 1100.0f;
+}
+
 // ---------------------------------------------------------------- DHT11 (bit-banged)
 static bool waitLevel(int level, uint32_t timeoutUs, uint32_t &elapsed) {
   uint32_t start = micros();
@@ -283,7 +366,7 @@ static int readSoil(int pin) {
 }
 
 static void printStatus() {
-  Serial.print("STATUS {\"fw\":\"hydrofuse-node 1.1\",\"chip\":\"ESP32-S3\",\"seq\":");
+  Serial.print("STATUS {\"fw\":\"hydrofuse-node 1.2\",\"chip\":\"ESP32-S3\",\"seq\":");
   Serial.print(sequence);
   Serial.print(",\"uptime_ms\":");
   Serial.print(millis());
@@ -302,11 +385,11 @@ static void printStatus() {
   Serial.print("\",\"mag\":\"");
   Serial.print(hasHmc ? "hmc5883l" : (hasQmc ? "qmc5883l" : "simulated"));
   Serial.print("\",\"pressure\":\"");
-  Serial.print(hasBmp ? "bmp180" : "simulated");
+  Serial.print(bmeOk ? "bme280" : (hasBmp ? "bmp180" : "simulated"));
   Serial.print("\",\"temp\":\"");
-  Serial.print(hasBmp ? "bmp180" : (dhtOk ? "dht11" : "esp32s3-internal"));
+  Serial.print(bmeOk ? "bme280" : (hasBmp ? "bmp180" : (dhtOk ? "dht11" : "esp32s3-internal")));
   Serial.print("\",\"humidity\":\"");
-  Serial.print(dhtOk ? "dht11" : "simulated");
+  Serial.print(bmeOk ? "bme280" : (dhtOk ? "dht11" : "simulated"));
   Serial.println("\"}}");
 }
 
@@ -327,17 +410,34 @@ static void printReading() {
     dhtOk = false;  // one missed read is normal for a DHT11; five in a row is not
   }
 
+  // BME280 first: one chip gives temperature, humidity and pressure.
+  float et, eh, ep;
+  bool bmeNow = hasBme && bmeRead(et, eh, ep);
+  if (bmeNow) {
+    bmeOk = true; bmeFailStreak = 0;
+  } else if (hasBme && ++bmeFailStreak >= 3) {
+    bmeOk = false;  // fall back to BMP180 + DHT11 until it answers again
+  }
+
   float tempC = !isnan(lastDhtTemp) ? lastDhtTemp : temperatureRead();
   float pressure;
+  float humidity;
   float bt, bp;
-  if (hasBmp && bmpRead(bt, bp)) {
+  if (bmeNow) {
+    tempC = et;
+    pressure = ep;
+  } else if (hasBmp && bmpRead(bt, bp)) {
     tempC = bt;
     pressure = bp;
   } else {
     simPressure += gaussian(0.05f) + (1013.0f - simPressure) * 0.01f;
     pressure = simPressure + gaussian(0.3f);
   }
-  float humidity = !isnan(lastDhtHum) ? lastDhtHum : 55.0f + gaussian(1.0f);
+  if (bmeNow) {
+    humidity = eh;
+  } else {
+    humidity = !isnan(lastDhtHum) ? lastDhtHum : 55.0f + gaussian(1.0f);
+  }
 
   humidity = constrain(humidity, 0.0f, 100.0f);
   pressure = constrain(pressure, 800.0f, 1100.0f);
@@ -368,6 +468,8 @@ static void printReading() {
   Serial.print(pressure, 2);
   Serial.print(",\"dht_ok\":");
   Serial.print(dhtOk ? "true" : "false");
+  Serial.print(",\"bme_ok\":");
+  Serial.print(bmeOk ? "true" : "false");
   Serial.print(",\"tone_injected\":");
   Serial.print(toneInjected ? "true" : "false");
   Serial.println('}');
@@ -388,8 +490,10 @@ void setup() {
   hasHmc = hmcInit();
   hasQmc = !hasHmc && qmcInit();
   hasBmp = bmpInit();
+  hasBme = bmeInit();         // 0x76, then 0x77 (only free if no BMP180 there)
+  bmeOk = hasBme;
 
-  Serial.println("BOOT hydrofuse-node 1.1 ready");
+  Serial.println("BOOT hydrofuse-node 1.2 ready");
   printStatus();
 }
 

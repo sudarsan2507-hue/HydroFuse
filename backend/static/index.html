@@ -111,7 +111,7 @@
       <!-- ===================== LIVE HARDWARE ===================== -->
       <section class="section" id="live">
         <h2 class="section-title reveal">Live node <span class="title-tag" id="live-tag">ESP32-S3 · USB</span></h2>
-        <p class="section-sub reveal">Readings straight from the board on your desk: two soil probes, the HW-290 (MPU6050 vibration, magnetometer, BMP180 pressure) and the DHT11, scored every 2 seconds.</p>
+        <p class="section-sub reveal">Readings straight from the board on your desk: two soil probes, the HW-290 (MPU6050 vibration, magnetometer, BMP180 pressure) and a BME280 (temperature, humidity, pressure; the DHT11 is used if no BME280 is fitted), scored every 2 seconds.</p>
 
         <div class="conn-banner reveal" id="conn-banner" data-mode="starting">
           <span class="conn-icon" aria-hidden="true"></span>
@@ -192,7 +192,7 @@
             <svg class="chart" id="chart-moisture" viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
           </div>
           <div class="chart-card reveal">
-            <div class="chart-head"><span>Humidity · DHT11</span><span class="legend" id="legend-hum">% RH</span></div>
+            <div class="chart-head"><span>Humidity · <span id="hum-sensor">BME280</span></span><span class="legend" id="legend-hum">% RH</span></div>
             <svg class="chart" id="chart-humidity" viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
           </div>
           <div class="chart-card reveal">
@@ -263,7 +263,7 @@
             <p class="demo-why">The hard case: wet ground that a moisture-only sensor would wrongly call a leak.</p>
             <ol class="demo-steps">
               <li>Wipe the probes, check the BOOT tone is <b>off</b>, press <b>Start</b>.</li>
-              <li><b>Breathe slowly on the DHT11</b> for 3–4 seconds. Humidity jumps the way it does before a shower.</li>
+              <li><b>Breathe slowly on the BME280</b> (or the DHT11) for 3–4 seconds. Humidity jumps the way it does before a shower.</li>
               <li>Then dip <b>probe 1</b> in water. Verdict: <b>RAIN</b>, because there's no leak-band vibration.</li>
             </ol>
             <ul class="demo-expect">

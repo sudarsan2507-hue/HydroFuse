@@ -106,3 +106,42 @@ def test_out_of_band_vibration_is_not_a_leak(analyzer):
     result = analyzer.analyse(now=t)
     assert not result["signals"]["vibration"]["on"]
     assert result["verdict"] != "leak"
+
+
+def bme_data(**kwargs) -> dict:
+    """A firmware 1.2 DATA payload from a node with a BME280 and no DHT11."""
+    data = make_data(**kwargs)
+    data.update({"dht_ok": False, "bme_ok": True})
+    return data
+
+
+def test_bme280_payload_validates_and_flag_is_kept(config):
+    data = bme_data(soil1=2900, soil2=1500, humidity=48.3, pressure=1006.7)
+    payloads = payloads_from_data(data, dict(config.get("hardware.probe_nodes")), datetime.now(timezone.utc))
+    for p in payloads:
+        assert "bme_ok" not in p and "dht_ok" not in p  # firmware-only flags never reach /ingest
+        ReadingIn(**p)
+        assert p["humidity_pct"] == 48.3 and p["pressure_hpa"] == 1006.7
+
+    entry = LiveAnalyzer(config).add(data, now=1000.0)
+    assert entry["bme_ok"] is True and entry["dht_ok"] is False
+
+
+def test_old_firmware_without_bme_flag_still_works(config):
+    data = make_data()  # firmware 1.1 payload: no bme_ok field
+    entry = LiveAnalyzer(config).add(data, now=1000.0)
+    assert entry["bme_ok"] is False and entry["dht_ok"] is True
+
+
+def test_rain_case_with_bme280_humidity(config):
+    a = LiveAnalyzer(config)
+    for i in range(5):
+        a.add(bme_data(seed=i), now=1000.0 + 2 * i)
+    a.start_demo("rain", now=1010.0)
+    t = 1010.0
+    for i in range(2):                                   # breath on the BME280
+        a.add(bme_data(seed=20 + i, humidity=75.0), now=t); t += 2
+    for i in range(3):                                   # then the probe gets wet
+        a.add(bme_data(seed=30 + i, soil1=1700, humidity=72.0), now=t); t += 2
+    result = a.analyse(now=t)
+    assert result["verdict"] == "rain"

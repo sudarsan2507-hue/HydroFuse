@@ -1,7 +1,7 @@
 # HydroFuse - Satellite-Assisted Underground Water Pipe Leak Detection
 
 A research prototype that fuses **ground sensor readings** (ESP32-S3 nodes: soil moisture,
-vibration, magnetometer, temperature/humidity/pressure) with **satellite observations**
+vibration, magnetometer, temperature/humidity/pressure from a BME280) with **satellite observations**
 (Sentinel-1, Sentinel-2, SMAP, Copernicus DEM, MODIS LST) to produce a **leak-probability
 map** for a small test area.
 
@@ -200,13 +200,15 @@ Environment variables: `DATABASE_URL` overrides the database (used on Render), a
 ## Hardware node
 
 One ESP32-S3 with two capacitive soil probes, an HW-290 board (MPU6050 accelerometer,
-QMC5883L magnetometer, BMP180 pressure) and a DHT11. Full wiring, flashing and demo
+QMC5883L magnetometer, BMP180 pressure) and a BME280 for temperature, humidity and pressure
+(the DHT11 still works as a fallback if no BME280 is fitted). Full wiring, flashing and demo
 steps: [firmware/WIRING.md](firmware/WIRING.md).
 
 | Part | ESP32-S3 pin | Stored as |
 |---|---|---|
 | HW-290 SDA / SCL | GPIO8 / GPIO9 | shared |
-| DHT11 | GPIO4 | shared |
+| BME280 SDA / SCL (I2C address **0x76**) | GPIO8 / GPIO9 | shared |
+| DHT11 *(optional fallback)* | GPIO4 | shared |
 | Soil probe 1 | GPIO5 | `node_01` |
 | Soil probe 2 | GPIO6 | `node_02` |
 
@@ -226,7 +228,7 @@ hours, so a desk demo shows something:
 1. **Normal** - probes dry, hands off -> `NORMAL`
 2. **Leak** - dip probe 2, press BOOT (adds a 60 Hz leak-band tone on top of the real
    MPU6050 signal) -> `LEAK`
-3. **Rain, not a leak** - breathe on the DHT11, then dip probe 1 -> `RAIN`
+3. **Rain, not a leak** - breathe on the BME280 (or DHT11), then dip probe 1 -> `RAIN`
 
 ---
 

@@ -38,3 +38,6 @@ folium>=0.15
 
 # --- Testing ---------------------------------------------------------------
 pytest>=8.0
+
+# --- Live hardware: USB serial bridge to the ESP32-S3 node -------------------
+pyserial>=3.5

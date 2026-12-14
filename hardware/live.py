@@ -107,6 +107,8 @@ class LiveAnalyzer:
             "mag_ut": float(np.linalg.norm(np.asarray(data["mag"], dtype=float))),
             "tone_injected": bool(data.get("tone_injected", False)),
             "dht_ok": bool(data.get("dht_ok", True)),
+            # Firmware 1.2+: BME280 supplies temp/humidity/pressure when present.
+            "bme_ok": bool(data.get("bme_ok", False)),
         }
         entry["moisture_pct"] = [self.moisture_pct(r) for r in entry["soil_raw"]]
         entry.update(self.vibration_summary(data["accel"]))

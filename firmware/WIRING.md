@@ -5,12 +5,26 @@
 | Part | Pin | ESP32-S3 |
 |---|---|---|
 | HW-290 (MPU6050 0x68, QMC5883L 0x0D, BMP180 0x77) | SDA / SCL | GPIO8 / GPIO9 |
-| DHT11 | DAT | GPIO4 |
+| BME280 (temp + humidity + pressure, chip id 0x60) | SDA / SCL | GPIO8 / GPIO9 (same bus) |
+| DHT11 *(optional fallback for humidity)* | DAT | GPIO4 |
 | Capacitive soil probe 1 | AO | GPIO5 → stored as `node_01` |
 | Capacitive soil probe 2 | AO | GPIO6 → stored as `node_02` |
 
 The magnetometer sits behind the MPU6050; the firmware enables I2C bypass
 before scanning, so it shows up at 0x0D.
+
+**BME280 address:** the HW-290's BMP180 already uses **0x77**, so the BME280
+must be at **0x76** (SDO tied to GND; the default on most breakout boards).
+Without an HW-290 either address works. The firmware probes 0x76 then 0x77
+and checks chip id 0x60, so a BMP280 (id 0x58, no humidity) is not mistaken
+for a BME280. Wire VCC to **3.3 V**; most 5 V-labelled modules have a
+regulator, but a bare 3.3 V-only chip is destroyed by 5 V.
+
+**Which sensor is used:** when the BME280 answers, it supplies `temp_c`,
+`humidity_pct` and `pressure_hpa`. If it is missing, or fails 3 reads in a
+row, the node falls back to BMP180 (temp, pressure) + DHT11 (humidity), as in
+firmware 1.1. STATUS reports the active source per value (`bme280`, `bmp180`,
+`dht11` or `simulated`), and each DATA line carries `bme_ok` and `dht_ok`.
 
 ## Flash (no Arduino IDE needed)
 
@@ -43,5 +57,5 @@ server does not reset the board.
 2. **Leak**: Start, dip probe 2 in water, press **BOOT** once (adds a 60 Hz
    leak-band tone on top of the real MPU6050 signal) → `LEAK`, probe 2 lit.
    Press BOOT again to stop the tone.
-3. **Rain, not a leak**: wipe probes, tone off, Start, breathe on the DHT11
-   for 3–4 s, then dip probe 1 → `RAIN`.
+3. **Rain, not a leak**: wipe probes, tone off, Start, breathe on the BME280
+   (or the DHT11 if no BME280 is fitted) for 3–4 s, then dip probe 1 → `RAIN`.
